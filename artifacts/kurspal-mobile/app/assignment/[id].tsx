@@ -15,6 +15,7 @@ import {
   getGetAssignmentQueryKey,
 } from "@workspace/api-client-react";
 import { format } from "date-fns";
+import { LoadError, alertError } from "@/components/LoadError";
 
 export default function AssignmentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,7 +25,7 @@ export default function AssignmentDetailScreen() {
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
 
-  const { data: assignment, isLoading } = useGetAssignment(assignmentId, {
+  const { data: assignment, isLoading, isError, error: assignmentError, refetch: refetchAssignment, isRefetching: refetchingAssignment } = useGetAssignment(assignmentId, {
     query: { enabled: !!assignmentId, queryKey: getGetAssignmentQueryKey(assignmentId) },
   });
   const deleteAssignment = useDeleteAssignment();
@@ -47,6 +48,7 @@ export default function AssignmentDetailScreen() {
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                 router.back();
               },
+              onError: (e) => alertError("Couldn't delete the assignment", e),
             });
           },
         },
@@ -67,6 +69,22 @@ export default function AssignmentDetailScreen() {
     return (
       <View style={[s.container, s.centered]}>
         <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+
+  if (isError && !assignment) {
+    return (
+      <View style={[s.container, { paddingTop: isWeb ? 67 : insets.top + 8 }]}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={{ alignSelf: "flex-start", minHeight: 44, minWidth: 44, justifyContent: "center", marginLeft: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Feather name="arrow-left" size={22} color={colors.foreground} />
+        </TouchableOpacity>
+        <LoadError what="this discussion" error={assignmentError} onRetry={() => refetchAssignment()} retrying={refetchingAssignment} />
       </View>
     );
   }

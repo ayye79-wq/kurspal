@@ -13,9 +13,9 @@ import React, { useEffect } from "react";
 import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { ClerkProvider, ClerkLoaded } from "@clerk/expo";
+import { ClerkProvider, ClerkLoaded, useAuth } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
-import { setBaseUrl } from "@workspace/api-client-react";
+import { setAuthTokenGetter, setBaseUrl } from "@workspace/api-client-react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { initializeRevenueCat, SubscriptionProvider } from "@/lib/revenuecat";
 import { AiConsentModal } from "@/components/AiConsentModal";
@@ -32,6 +32,18 @@ SplashScreen.preventAutoHideAsync();
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30000 } },
 });
+
+/**
+ * Attaches the signed-in user's token to every API request. It runs while
+ * rendering, above every screen, so even a screen's very first request is
+ * signed (an effect in the tab layout ran after the screens' first fetch,
+ * which was rejected as Unauthorized).
+ */
+function AuthTokenBridge({ children }: { children: React.ReactNode }) {
+  const { getToken } = useAuth();
+  setAuthTokenGetter(() => getToken());
+  return <>{children}</>;
+}
 
 function KeyboardWrapper({ children }: { children: React.ReactNode }) {
   if (Platform.OS === "web") return <>{children}</>;
@@ -58,6 +70,7 @@ export default function RootLayout() {
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache} proxyUrl={proxyUrl}>
       <ClerkLoaded>
+        <AuthTokenBridge>
         <SafeAreaProvider>
           <StatusBar style="light" translucent />
           <ErrorBoundary>
@@ -81,6 +94,7 @@ export default function RootLayout() {
             </QueryClientProvider>
           </ErrorBoundary>
         </SafeAreaProvider>
+        </AuthTokenBridge>
       </ClerkLoaded>
     </ClerkProvider>
   );

@@ -14,6 +14,7 @@ import {
   getGetToneProfileQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { LoadError, alertError } from "@/components/LoadError";
 
 export default function VoiceScreen() {
   const colors = useColors();
@@ -46,7 +47,8 @@ export default function VoiceScreen() {
       await saveToneProfile.mutateAsync({ data: { writingSample } });
       queryClient.invalidateQueries({ queryKey: getGetToneProfileQueryKey() });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch {
+    } catch (e) {
+      alertError("Couldn't save your voice", e);
     }
   };
 

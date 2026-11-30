@@ -26,6 +26,7 @@ import {
   getGetToneProfileQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { LoadError, alertError } from "@/components/LoadError";
 
 const COURSE_COLORS = [
   "#527a63", "#c07d5c", "#6b7fa3", "#9b7ab0", "#7a9b6b", "#a07a6b",
@@ -69,7 +70,7 @@ export default function CoursesScreen() {
   const isWeb = Platform.OS === "web";
   const queryClient = useQueryClient();
 
-  const { data: courses, isLoading, refetch, isRefetching } = useListCourses();
+  const { data: courses, isLoading, isError, error: coursesError, refetch, isRefetching } = useListCourses();
   const { data: toneProfile } = useGetToneProfile({ query: { retry: false, queryKey: getGetToneProfileQueryKey() } });
   const createCourse = useCreateCourse();
   const deleteCourse = useDeleteCourse();
@@ -120,6 +121,8 @@ export default function CoursesScreen() {
       setShowCreate(false);
       setCourseName(""); setInstructor(""); setTerm("");
       refetch();
+    } catch (e) {
+      alertError("Couldn't add the course", e);
     } finally {
       setCreating(false);
     }
@@ -135,7 +138,7 @@ export default function CoursesScreen() {
         {
           text: "Delete",
           style: "destructive",
-          onPress: () => deleteCourse.mutateAsync({ id }).then(() => refetch()),
+          onPress: () => deleteCourse.mutateAsync({ id }).then(() => refetch()).catch((e) => alertError("Couldn't delete the course", e)),
         },
       ]
     );
@@ -173,6 +176,8 @@ export default function CoursesScreen() {
     try {
       await autoSaveMaterial(matTitle.trim(), matContent.trim(), "notes");
       closeAddSheet();
+    } catch (e) {
+      alertError("Couldn't save your notes", e);
     } finally {
       setSavingMaterial(false);
     }
@@ -424,6 +429,8 @@ export default function CoursesScreen() {
         <View style={s.centered}>
           <ActivityIndicator color={colors.primary} />
         </View>
+      ) : isError && !courses ? (
+        <LoadError what="your courses" error={coursesError} onRetry={() => refetch()} retrying={isRefetching} />
       ) : (
         <FlatList
           data={courses ?? []}

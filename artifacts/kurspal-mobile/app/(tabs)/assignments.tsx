@@ -9,6 +9,7 @@ import { useRouter } from "expo-router";
 import { useColors } from "@/hooks/useColors";
 import { useListAssignments, useGetAssignmentStats } from "@workspace/api-client-react";
 import { formatDistanceToNow } from "date-fns";
+import { LoadError } from "@/components/LoadError";
 
 export default function AssignmentsScreen() {
   const colors = useColors();
@@ -16,7 +17,7 @@ export default function AssignmentsScreen() {
   const isWeb = Platform.OS === "web";
   const router = useRouter();
 
-  const { data: assignments, isLoading, refetch, isRefetching } = useListAssignments();
+  const { data: assignments, isLoading, isError, error: assignmentsError, refetch, isRefetching } = useListAssignments();
   const { data: stats } = useGetAssignmentStats();
 
   const s = makeStyles(colors, insets, isWeb);
@@ -38,6 +39,8 @@ export default function AssignmentsScreen() {
         <View style={s.centered}>
           <ActivityIndicator color={colors.primary} />
         </View>
+      ) : isError && !assignments ? (
+        <LoadError what="your discussions" error={assignmentsError} onRetry={() => refetch()} retrying={isRefetching} />
       ) : (
         <FlatList
           data={assignments ?? []}

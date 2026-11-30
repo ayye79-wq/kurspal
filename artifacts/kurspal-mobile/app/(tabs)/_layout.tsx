@@ -8,26 +8,25 @@ import React, { useEffect } from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { useAuth } from "@clerk/expo";
-import { setAuthTokenGetter } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { syncRevenueCatUser } from "@/lib/revenuecat";
 
 function NativeTabLayout() {
   return (
     <NativeTabs>
-      <NativeTabTrigger name="index" href="/(tabs)/">
+      <NativeTabTrigger name="index">
         <Icon sf={{ default: "book", selected: "book.fill" }} />
         <Label>Courses</Label>
       </NativeTabTrigger>
-      <NativeTabTrigger name="workspace" href="/(tabs)/workspace">
+      <NativeTabTrigger name="workspace">
         <Icon sf={{ default: "doc.text", selected: "doc.text.fill" }} />
         <Label>Write</Label>
       </NativeTabTrigger>
-      <NativeTabTrigger name="assignments" href="/(tabs)/assignments">
+      <NativeTabTrigger name="assignments">
         <Icon sf={{ default: "checkmark.circle", selected: "checkmark.circle.fill" }} />
         <Label>Saved</Label>
       </NativeTabTrigger>
-      <NativeTabTrigger name="settings" href="/(tabs)/settings">
+      <NativeTabTrigger name="settings">
         <Icon sf={{ default: "person.circle", selected: "person.circle.fill" }} />
         <Label>Profile</Label>
       </NativeTabTrigger>
@@ -100,12 +99,8 @@ function ClassicTabLayout() {
 }
 
 export default function TabLayout() {
-  const { isSignedIn, isLoaded, getToken, userId } = useAuth();
+  const { isSignedIn, isLoaded, userId } = useAuth();
   const queryClient = useQueryClient();
-
-  useEffect(() => {
-    setAuthTokenGetter(() => getToken());
-  }, [getToken]);
 
   useEffect(() => {
     if (!isLoaded) return;

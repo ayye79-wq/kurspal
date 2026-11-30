@@ -23,6 +23,7 @@ import {
   useDeleteCourseMaterial,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { LoadError, alertError } from "@/components/LoadError";
 
 type Mode = "explain" | "draft" | "assignment";
 type Message = { role: "user" | "assistant"; content: string; mode?: Mode };
@@ -52,7 +53,7 @@ export default function CourseDetailScreen() {
   const isWeb = Platform.OS === "web";
   const queryClient = useQueryClient();
 
-  const { data: course, isLoading } = useGetCourse(courseId, {
+  const { data: course, isLoading, isError, error: courseError, refetch: refetchCourse, isRefetching: refetchingCourse } = useGetCourse(courseId, {
     query: { enabled: !!courseId, queryKey: getGetCourseQueryKey(courseId) },
   });
   const addMaterial = useAddCourseMaterial();
@@ -269,10 +270,15 @@ export default function CourseDetailScreen() {
 
   const handleAddMaterial = async () => {
     if (!matTitle.trim() || !matContent.trim()) return;
-    await addMaterial.mutateAsync({
-      id: courseId,
-      data: { title: matTitle.trim(), materialType: "notes", content: matContent.trim() },
-    });
+    try {
+      await addMaterial.mutateAsync({
+        id: courseId,
+        data: { title: matTitle.trim(), materialType: "notes", content: matContent.trim() },
+      });
+    } catch (e) {
+      alertError("Couldn't save your notes", e);
+      return;
+    }
     queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
     setMatTitle(""); setMatContent(""); setAddingMaterial(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -481,6 +487,22 @@ export default function CourseDetailScreen() {
     );
   }
 
+  if (isError && !course) {
+    return (
+      <View style={[s.container, { paddingTop: isWeb ? 67 : insets.top + 8 }]}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={{ alignSelf: "flex-start", minHeight: 44, minWidth: 44, justifyContent: "center", marginLeft: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Feather name="arrow-left" size={22} color={colors.foreground} />
+        </TouchableOpacity>
+        <LoadError what="this course" error={courseError} onRetry={() => refetchCourse()} retrying={refetchingCourse} />
+      </View>
+    );
+  }
+
   return (
     <View style={s.container}>
       {/* Header */}
@@ -614,7 +636,7 @@ export default function CourseDetailScreen() {
                     <Text style={s.materialType}>{item.materialType}</Text>
                   )}
                 </View>
-                <TouchableOpacity onPress={() => deleteMaterial.mutateAsync({ courseId, materialId: item.id }).then(() => queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) }))}>
+                <TouchableOpacity onPress={() => deleteMaterial.mutateAsync({ courseId, materialId: item.id }).then(() => queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) })).catch((e) => alertError("Couldn't delete the material", e))}>
                   <Feather name="trash-2" size={16} color={colors.destructive} />
                 </TouchableOpacity>
               </View>
