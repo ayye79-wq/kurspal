@@ -16,7 +16,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.kurspal.app",
-      "buildNumber": "25",
+      "buildNumber": "27",
       "usesAppleSignIn": true,
       "infoPlist": {
         "NSCameraUsageDescription": "Kurspal uses your camera to scan handwritten notes and printed materials, extracting text to add as course materials.",
@@ -36,7 +36,7 @@
     },
     "android": {
       "package": "com.kurspal.app",
-      "versionCode": 10,
+      "versionCode": 11,
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
