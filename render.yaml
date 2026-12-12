@@ -8,9 +8,9 @@ services:
     region: oregon
     branch: main
     autoDeploy: true
+    # Render ships pnpm in a read-only folder; it switches to the version pinned in package.json.
     # NODE_ENV stays unset during the build so pnpm installs dev dependencies (vite, esbuild).
     buildCommand: >-
-      npm install -g pnpm@10.26.1 &&
       pnpm install --frozen-lockfile
       --filter "@workspace/api-server..."
       --filter "@workspace/classmate-ai..."
