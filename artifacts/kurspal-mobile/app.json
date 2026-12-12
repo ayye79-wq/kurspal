@@ -36,7 +36,7 @@
     },
     "android": {
       "package": "com.kurspal.app",
-      "versionCode": 11,
+      "versionCode": 12,
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
