@@ -212,10 +212,13 @@ export default function CoursesScreen() {
   };
 
   const handleImageUpload = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") {
-      Alert.alert("Photos access needed", "Allow photo library access in Settings to upload images.");
-      return;
+    // Android's system photo picker needs no permission, and Play rejects READ_MEDIA_IMAGES.
+    if (Platform.OS !== "android") {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Photos access needed", "Allow photo library access in Settings to upload images.");
+        return;
+      }
     }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: "images", quality: 0.85, base64: true });
     if (result.canceled || !result.assets[0]?.base64) return;
