@@ -19,11 +19,14 @@ import { useColors } from "@/hooks/useColors";
 import {
   useGetCourse,
   getGetCourseQueryKey,
+  getListCoursesQueryKey,
   useAddCourseMaterial,
   useDeleteCourseMaterial,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { LoadError, alertError } from "@/components/LoadError";
+import { RichText } from "@/components/RichText";
+import { plainText } from "@/lib/markdown";
 
 type Mode = "explain" | "draft" | "assignment";
 type Message = { role: "user" | "assistant"; content: string; mode?: Mode };
@@ -58,6 +61,12 @@ export default function CourseDetailScreen() {
   });
   const addMaterial = useAddCourseMaterial();
   const deleteMaterial = useDeleteCourseMaterial();
+
+  // The courses screen shows each course's note count, so refresh the list too.
+  const refreshCourse = () => {
+    queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
+    queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
+  };
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -279,7 +288,7 @@ export default function CourseDetailScreen() {
       alertError("Couldn't save your notes", e);
       return;
     }
-    queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
+    refreshCourse();
     setMatTitle(""); setMatContent(""); setAddingMaterial(false);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
@@ -289,7 +298,7 @@ export default function CourseDetailScreen() {
       id: courseId,
       data: { title, materialType, content },
     });
-    queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
+    refreshCourse();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
 
@@ -391,7 +400,7 @@ export default function CourseDetailScreen() {
     if (item.type === "streaming") {
       return (
         <View style={[s.bubble, s.assistantBubble]}>
-          <Text style={s.bubbleText}>{streamingContent || "..."}</Text>
+          <RichText style={s.bubbleText} text={streamingContent || "..."} />
         </View>
       );
     }
@@ -418,12 +427,12 @@ export default function CourseDetailScreen() {
           </View>
         )}
         <View style={[s.bubble, s.assistantBubble]}>
-          <Text style={s.bubbleText}>{msg.content}</Text>
+          <RichText style={s.bubbleText} text={msg.content} />
         </View>
         <TouchableOpacity
           style={s.copyBtn}
           onPress={async () => {
-            await Clipboard.setStringAsync(msg.content);
+            await Clipboard.setStringAsync(plainText(msg.content));
             setCopiedIdx(index);
             setTimeout(() => setCopiedIdx(null), 2000);
           }}
@@ -639,7 +648,7 @@ export default function CourseDetailScreen() {
                     <Text style={s.materialType}>{item.materialType}</Text>
                   )}
                 </View>
-                <TouchableOpacity onPress={() => deleteMaterial.mutateAsync({ courseId, materialId: item.id }).then(() => queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) })).catch((e) => alertError("Couldn't delete the material", e))}>
+                <TouchableOpacity onPress={() => deleteMaterial.mutateAsync({ courseId, materialId: item.id }).then(() => refreshCourse()).catch((e) => alertError("Couldn't delete the material", e))}>
                   <Feather name="trash-2" size={16} color={colors.destructive} />
                 </TouchableOpacity>
               </View>
@@ -693,7 +702,7 @@ export default function CourseDetailScreen() {
                 </TouchableOpacity>
                 <TouchableOpacity style={s.addOptionBtn} onPress={handleUpload}>
                   <View style={[s.addOptionIcon, { backgroundColor: "#c07d5c20" }]}>
-                    <Feather name="image" size={18} color={colors.secondary} />
+                    <Feather name="image" size={18} color="#e0a184" />
                   </View>
                   <Text style={s.addOptionTitle}>Photo</Text>
                   <Text style={s.addOptionSub}>Image → text</Text>
@@ -768,7 +777,7 @@ export default function CourseDetailScreen() {
                             {String.fromCharCode(65 + i)}
                           </Text>
                         </View>
-                        <Text style={s.quizOptionText}>{opt}</Text>
+                        <Text style={[s.quizOptionText, showAnswer && isCorrect && { color: "#14532d" }, showAnswer && isSelected && !isCorrect && { color: "#7f1d1d" }]}>{opt}</Text>
                       </TouchableOpacity>
                     );
                   })}

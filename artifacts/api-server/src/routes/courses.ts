@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, count } from "drizzle-orm";
 import multer from "multer";
 import { db, coursesTable, courseMaterialsTable, assignmentsTable } from "@workspace/db";
 import {
@@ -57,7 +57,26 @@ router.get("/courses", requireAuth, async (req: Request, res: Response): Promise
     .from(coursesTable)
     .where(eq(coursesTable.userId, userId))
     .orderBy(desc(coursesTable.createdAt));
-  res.json(courses);
+  const [materials, assignments] = await Promise.all([
+    db
+      .select({ courseId: courseMaterialsTable.courseId, total: count() })
+      .from(courseMaterialsTable)
+      .innerJoin(coursesTable, eq(courseMaterialsTable.courseId, coursesTable.id))
+      .where(eq(coursesTable.userId, userId))
+      .groupBy(courseMaterialsTable.courseId),
+    db
+      .select({ courseId: assignmentsTable.courseId, total: count() })
+      .from(assignmentsTable)
+      .where(eq(assignmentsTable.userId, userId))
+      .groupBy(assignmentsTable.courseId),
+  ]);
+  const materialCounts = new Map(materials.map((m) => [m.courseId, m.total]));
+  const assignmentCounts = new Map(assignments.map((a) => [a.courseId, a.total]));
+  res.json(courses.map((course) => ({
+    ...course,
+    materialCount: materialCounts.get(course.id) ?? 0,
+    assignmentCount: assignmentCounts.get(course.id) ?? 0,
+  })));
 });
 
 router.post("/courses", requireAuth, async (req: Request, res: Response): Promise<void> => {

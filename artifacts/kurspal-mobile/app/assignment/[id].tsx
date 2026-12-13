@@ -13,9 +13,14 @@ import {
   useGetAssignment,
   useDeleteAssignment,
   getGetAssignmentQueryKey,
+  getListAssignmentsQueryKey,
+  getListCoursesQueryKey,
 } from "@workspace/api-client-react";
 import { format } from "date-fns";
 import { LoadError, alertError } from "@/components/LoadError";
+import { useQueryClient } from "@tanstack/react-query";
+import { RichText } from "@/components/RichText";
+import { plainText } from "@/lib/markdown";
 
 export default function AssignmentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -29,6 +34,7 @@ export default function AssignmentDetailScreen() {
     query: { enabled: !!assignmentId, queryKey: getGetAssignmentQueryKey(assignmentId) },
   });
   const deleteAssignment = useDeleteAssignment();
+  const queryClient = useQueryClient();
 
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [promptExpanded, setPromptExpanded] = useState(false);
@@ -45,6 +51,8 @@ export default function AssignmentDetailScreen() {
           onPress: () => {
             deleteAssignment.mutate({ id: assignmentId }, {
               onSuccess: () => {
+                queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey() });
+                queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                 router.back();
               },
@@ -57,7 +65,7 @@ export default function AssignmentDetailScreen() {
   };
 
   const copyDraft = async (content: string, draftId: number) => {
-    await Clipboard.setStringAsync(content);
+    await Clipboard.setStringAsync(plainText(content));
     setCopiedId(draftId);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setTimeout(() => setCopiedId(null), 2000);
@@ -167,7 +175,7 @@ export default function AssignmentDetailScreen() {
                 {assignment.drafts!.length > 1 && (
                   <Text style={s.draftNumber}>Draft {i + 1}</Text>
                 )}
-                <Text style={s.draftContent}>{draft.content}</Text>
+                <RichText style={s.draftContent} text={draft.content} />
                 <TouchableOpacity
                   style={s.copyBtn}
                   onPress={() => copyDraft(draft.content, draft.id)}

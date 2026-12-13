@@ -42,6 +42,28 @@ describe("sign-in", () => {
   });
 });
 
+describe("course list", () => {
+  it("counts each course's own materials and discussions", async () => {
+    const alice = newUser();
+    const bob = newUser();
+    const biology = await createCourse(alice, "Biology");
+    const empty = await createCourse(alice, "Empty");
+    const bobs = await createCourse(bob, "Bob's");
+    await db.insert(courseMaterialsTable).values([
+      { courseId: biology.id, title: "A", materialType: "notes", content: "a" },
+      { courseId: biology.id, title: "B", materialType: "notes", content: "b" },
+      { courseId: bobs.id, title: "C", materialType: "notes", content: "c" },
+    ]);
+    const saved = await request(app).post("/api/assignments").set(as(alice)).send({ title: "Week 1", prompt: "Discuss", courseId: biology.id });
+    expect(saved.status).toBe(201);
+
+    const list = (await request(app).get("/api/courses").set(as(alice))).body as { id: number }[];
+    expect(list).toHaveLength(2);
+    expect(list.find((c) => c.id === biology.id)).toMatchObject({ name: "Biology", materialCount: 2, assignmentCount: 1 });
+    expect(list.find((c) => c.id === empty.id)).toMatchObject({ materialCount: 0, assignmentCount: 0 });
+  });
+});
+
 describe("data isolation", () => {
   it("never shows one student's course to another", async () => {
     const alice = newUser();

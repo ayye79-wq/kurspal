@@ -2,7 +2,7 @@
   "expo": {
     "name": "Kurspal",
     "slug": "kurspal-mobile",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "kurspal",

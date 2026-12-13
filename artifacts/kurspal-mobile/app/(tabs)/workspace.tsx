@@ -18,7 +18,12 @@ import {
   getGetToneProfileQueryKey,
   useCreateAssignment,
   useSaveDraft,
+  getListAssignmentsQueryKey,
+  getListCoursesQueryKey,
 } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { RichText } from "@/components/RichText";
+import { parseInline, plainText } from "@/lib/markdown";
 
 type Step = "input" | "analyzing" | "analyzed" | "drafting" | "drafted";
 
@@ -35,6 +40,7 @@ export default function WorkspaceScreen() {
   const { data: toneProfile } = useGetToneProfile({ query: { retry: false, queryKey: getGetToneProfileQueryKey() } });
   const createAssignment = useCreateAssignment();
   const saveDraftMutation = useSaveDraft();
+  const queryClient = useQueryClient();
 
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
   const [prompt, setPrompt] = useState("");
@@ -176,6 +182,8 @@ export default function WorkspaceScreen() {
         id: assignment.id,
         data: { content: draft, draftType: "initial" },
       });
+      queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setSaveOpen(false);
       setSaveTitle("");
@@ -288,7 +296,7 @@ export default function WorkspaceScreen() {
                 </View>
               )}
               <View style={s.analysisCard}>
-                <Text style={s.analysisText}>{angles}</Text>
+                <RichText style={s.analysisText} text={angles} />
               </View>
 
               {["Angle 1", "Angle 2", "Angle 3"].map((a) => {
@@ -303,7 +311,7 @@ export default function WorkspaceScreen() {
                     disabled={step === "drafting"}
                   >
                     <Text style={s.angleLabel}>{a}</Text>
-                    <Text style={s.angleContent} numberOfLines={4}>{content}</Text>
+                    <Text style={s.angleContent} numberOfLines={4}>{parseInline(content).map((span) => span.text).join("")}</Text>
                     {step === "drafting" && selectedAngle === content ? (
                       <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: 8 }} />
                     ) : (
@@ -321,7 +329,7 @@ export default function WorkspaceScreen() {
               <Text style={s.stepTitle}>Your draft</Text>
 
               <View style={s.draftCard}>
-                <Text style={s.draftText}>{draft}</Text>
+                <RichText style={s.draftText} text={draft} />
                 {isRefining && <ActivityIndicator color={colors.primary} style={{ marginTop: 12 }} />}
               </View>
 
@@ -337,7 +345,7 @@ export default function WorkspaceScreen() {
                 <TouchableOpacity
                   style={s.secondaryBtn}
                   onPress={async () => {
-                    await Clipboard.setStringAsync(draft);
+                    await Clipboard.setStringAsync(plainText(draft));
                     setCopied(true);
                     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                     setTimeout(() => setCopied(false), 2000);
@@ -415,11 +423,11 @@ export default function WorkspaceScreen() {
 
                 {replyOutput ? (
                   <View style={s.replyOutputCard}>
-                    <Text style={s.replyOutputText}>{replyOutput}</Text>
+                    <RichText style={s.replyOutputText} text={replyOutput} />
                     <TouchableOpacity
                       style={s.copyReplyBtn}
                       onPress={async () => {
-                        await Clipboard.setStringAsync(replyOutput);
+                        await Clipboard.setStringAsync(plainText(replyOutput));
                         setReplyCopied(true);
                         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                         setTimeout(() => setReplyCopied(false), 2000);
