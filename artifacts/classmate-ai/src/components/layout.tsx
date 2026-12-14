@@ -7,7 +7,33 @@ import { useProgress } from "@/hooks/use-progress";
 import { useUser, useClerk } from "@clerk/react";
 import { PaywallModal } from "@/components/paywall-modal";
 
-type Usage = { isPremium: boolean; used: number; limit: number | null };
+type Usage = { isPremium: boolean; used: number; limit: number | null; webBilling?: boolean };
+
+// Opens Stripe's page, where web subscribers cancel, change their card and get receipts.
+function ManageBilling() {
+  const [state, setState] = useState<"idle" | "opening" | "failed">("idle");
+
+  const open = async () => {
+    setState("opening");
+    try {
+      const res = await fetch("/api/stripe/portal", { method: "POST", credentials: "include" });
+      const { url } = await res.json();
+      if (!res.ok || !url) throw new Error("no portal");
+      window.location.href = url;
+    } catch {
+      setState("failed");
+    }
+  };
+
+  return (
+    <>
+      <button onClick={open} disabled={state === "opening"} className="text-left underline underline-offset-2 hover:text-foreground disabled:opacity-60" style={{ color: "hsl(220 12% 80%)" }}>
+        {state === "opening" ? "Opening…" : "Manage or cancel subscription"}
+      </button>
+      {state === "failed" && <p role="alert" style={{ color: "hsl(0 80% 75%)" }}>That didn't open. Try again, or email admin@kurspal.com.</p>}
+    </>
+  );
+}
 
 // Shows today's free usage with a Get Premium button, or a Premium badge once paid.
 function PremiumCard() {
@@ -25,9 +51,12 @@ function PremiumCard() {
 
   if (usage.isPremium) {
     return (
-      <div className="mx-1 mt-3 px-3 py-2 rounded-xl text-xs flex items-center gap-2" style={{ background: "hsl(256 90% 67% / 0.08)", border: "1px solid hsl(256 90% 67% / 0.18)", color: "hsl(256 90% 82%)" }}>
-        <Crown className="w-3.5 h-3.5 shrink-0" />
-        Kurspal Premium � unlimited
+      <div className="mx-1 mt-3 px-3 py-2 rounded-xl text-xs flex flex-col gap-2" style={{ background: "hsl(256 90% 67% / 0.08)", border: "1px solid hsl(256 90% 67% / 0.18)", color: "hsl(256 90% 82%)" }}>
+        <span className="flex items-center gap-2">
+          <Crown className="w-3.5 h-3.5 shrink-0" />
+          Kurspal Premium · unlimited
+        </span>
+        {usage.webBilling && <ManageBilling />}
       </div>
     );
   }
@@ -45,6 +74,7 @@ function PremiumCard() {
         <Crown className="w-3.5 h-3.5" />
         Get Premium
       </button>
+      {usage.webBilling && <ManageBilling />}
       <PaywallModal feature={open ? "upgrade" : null} onClose={() => setOpen(false)} />
     </div>
   );

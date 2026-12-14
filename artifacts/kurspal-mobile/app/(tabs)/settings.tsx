@@ -77,7 +77,7 @@ export default function SettingsScreen() {
   const handleDeleteAccount = () => {
     Alert.alert(
       "Delete account",
-      "This permanently deletes your account, courses, materials, assignments and voice profile. This can't be undone. Any App Store or Google Play subscription must be cancelled separately in your store settings.",
+      "This permanently deletes your account, courses, materials, assignments and voice profile. This can't be undone. A subscription billed directly by Kurspal is cancelled right away. Any App Store or Google Play subscription must be cancelled separately in your store settings.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Delete", style: "destructive", onPress: deleteAccount },

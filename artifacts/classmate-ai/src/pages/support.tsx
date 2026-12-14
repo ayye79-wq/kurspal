@@ -16,7 +16,7 @@ const FAQS = [
   },
   {
     q: "How do I cancel my subscription?",
-    a: "On iOS, go to Settings → Apple ID → Subscriptions → Kurspal and tap Cancel. On Android, open Google Play → Payments & subscriptions → Subscriptions. On the web, contact us at admin@kurspal.com and we'll handle it right away.",
+    a: "On iOS, go to Settings → Apple ID → Subscriptions → Kurspal and tap Cancel. On Android, open Google Play → Payments & subscriptions → Subscriptions. If you subscribed on this website, sign in, open the menu and choose “Manage or cancel subscription”.",
   },
   {
     q: "I hit my daily limit — what now?",
@@ -24,7 +24,7 @@ const FAQS = [
   },
   {
     q: "Can I delete my account?",
-    a: "Yes — go to Settings → Delete Account inside the app. This permanently removes your account and all associated data within 30 days.",
+    a: "Yes. In the phone app, go to Settings → Delete account, and it's deleted right away. You can also email admin@kurspal.com and we'll delete it within 30 days. Deleting your account also cancels a subscription bought on this website. Cancel an Apple or Google Play subscription in your store settings.",
   },
   {
     q: "Is my course content private?",

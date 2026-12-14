@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { clerkClient } from "@clerk/express";
-import { db, coursesTable, assignmentsTable, toneProfilesTable, usersTable } from "@workspace/db";
+import { db, aiUsageTable, coursesTable, assignmentsTable, toneProfilesTable, usersTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/clerkAuthMiddleware";
 import {
   FREE_DAILY_AI_LIMIT,
@@ -11,6 +11,8 @@ import {
   rememberTimeZone,
   syncStripeEntitlement,
 } from "../lib/premium";
+import { stripeService } from "../stripeService";
+import { stripeStorage } from "../stripeStorage";
 
 const router: IRouter = Router();
 
@@ -30,15 +32,22 @@ router.get("/me/usage", requireAuth, async (req, res): Promise<void> => {
     used: await getUsageToday(userId, timeZone),
     limit: isPremium ? null : FREE_DAILY_AI_LIMIT,
     trialEligible: !user.stripeSubscriptionId,
+    // Subscribed on the website at some point, so there is a Stripe page to manage or cancel on.
+    webBilling: !!user.stripeCustomerId && !!user.stripeSubscriptionId,
   });
 });
 
 // Permanently deletes the signed-in user's data and their Clerk account.
 // Materials and drafts cascade from courses and assignments.
+// Billing stops first: if Stripe can't be reached nothing is deleted, and the student can try again.
 router.delete("/me", requireAuth, async (req, res): Promise<void> => {
   const userId = req.clerkUserId!;
   try {
+    const user = await stripeStorage.getUser(userId);
+    if (user?.stripeCustomerId) await stripeService.deleteCustomer(user.stripeCustomerId);
     await db.transaction(async (tx) => {
+      // Cost totals stay, no longer linked to the person.
+      await tx.update(aiUsageTable).set({ userId: null }).where(eq(aiUsageTable.userId, userId));
       await tx.delete(assignmentsTable).where(eq(assignmentsTable.userId, userId));
       await tx.delete(coursesTable).where(eq(coursesTable.userId, userId));
       await tx.delete(toneProfilesTable).where(eq(toneProfilesTable.userId, userId));

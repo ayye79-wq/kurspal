@@ -8,7 +8,7 @@ vi.mock("@clerk/express", () => fakeClerk);
 vi.mock("../src/stripeClient", () => fakeStripeClient);
 
 const { default: app } = await import("../src/app");
-const { db, usersTable, courseMaterialsTable } = await import("@workspace/db");
+const { db, aiUsageTable, usersTable, courseMaterialsTable } = await import("@workspace/db");
 const { getUsageToday, usageDate, FREE_DAILY_AI_LIMIT } = await import("../src/lib/premium");
 const { eq } = await import("drizzle-orm");
 
@@ -207,6 +207,59 @@ describe("web purchases", () => {
       expect(row.isPremium).toBe(true);
     } finally {
       stripe.liveSubscriptionFor = null;
+    }
+  });
+});
+
+describe("web billing", () => {
+  it("opens Stripe's billing page for the signed-in student only, and reuses its settings", async () => {
+    const student = newUser();
+    expect((await request(app).post("/api/stripe/portal")).status).toBe(401);
+    expect((await request(app).post("/api/stripe/portal").set(as(student))).status).toBe(404);
+
+    await db.insert(usersTable).values({ id: student, stripeCustomerId: "cus_portal", stripeSubscriptionId: "sub_portal" });
+    for (let i = 0; i < 2; i++) {
+      const res = await request(app).post("/api/stripe/portal").set(as(student)).send({ customer: "cus_someone_else" });
+      expect([res.status, res.body.url]).toEqual([200, "https://billing.stripe.com/p/session/test"]);
+    }
+    expect(stripe.portalConfigurations).toHaveLength(1);
+    expect(stripe.portalSessions.at(-1)).toMatchObject({ customer: "cus_portal", configuration: "bpc_1" });
+    expect((await request(app).get("/api/me/usage").set(as(student))).body.webBilling).toBe(true);
+    expect((await request(app).get("/api/me/usage").set(as(newUser()))).body.webBilling).toBe(false);
+  });
+});
+
+describe("deleting an account with a web subscription", () => {
+  const subscriber = async () => {
+    const id = newUser();
+    await db.insert(usersTable).values({ id, isPremium: true, stripeCustomerId: `cus_${id}`, stripeSubscriptionId: `sub_${id}` });
+    return id;
+  };
+  const exists = async (id: string) => (await db.select().from(usersTable).where(eq(usersTable.id, id))).length === 1;
+
+  it("stops billing and unlinks AI usage records", async () => {
+    const student = await subscriber();
+    await db.insert(aiUsageTable).values({ userId: student, feature: "chat", model: "test-unlink" });
+    expect((await request(app).delete("/api/me").set(as(student))).status).toBe(204);
+    expect(stripe.deletedCustomers).toContain(`cus_${student}`);
+    expect(await exists(student)).toBe(false);
+    const usage = await db.select().from(aiUsageTable).where(eq(aiUsageTable.model, "test-unlink"));
+    expect(usage.map((u) => u.userId)).toEqual([null]);
+  });
+
+  it("keeps the account when Stripe fails, and goes ahead when the customer is already gone", async () => {
+    const student = await subscriber();
+    fakeClerk.clerkClient.users.deleteUser.mockClear();
+    try {
+      stripe.deleteError = "api_error";
+      expect((await request(app).delete("/api/me").set(as(student))).status).toBe(500);
+      expect(await exists(student)).toBe(true);
+      expect(fakeClerk.clerkClient.users.deleteUser).not.toHaveBeenCalled();
+      stripe.deleteError = "resource_missing";
+      expect((await request(app).delete("/api/me").set(as(student))).status).toBe(204);
+      expect(await exists(student)).toBe(false);
+    } finally {
+      stripe.deleteError = null;
     }
   });
 });

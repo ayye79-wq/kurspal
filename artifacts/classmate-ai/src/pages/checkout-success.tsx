@@ -20,7 +20,7 @@ export default function CheckoutSuccess() {
         Your Kurspal Premium subscription is active. Unlimited explanations, quizzes, study guides — all unlocked.
       </p>
       <p className="text-xs text-muted-foreground/60 mt-2 max-w-xs">
-        Manage or cancel your subscription anytime from your account settings.
+        To manage or cancel it, sign in, open the menu and choose &ldquo;Manage or cancel subscription&rdquo;.
       </p>
       <div className="flex items-center gap-1.5 text-violet-600 text-xs font-medium mt-5">
         <Sparkles className="w-3.5 h-3.5" />

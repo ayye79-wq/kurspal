@@ -75,7 +75,7 @@ function Li({ children }: { children: React.ReactNode }) {
 function TermsContent() {
   return (
     <>
-      <Text style={s.updated}>Last updated: May 8, 2026</Text>
+      <Text style={s.updated}>Last updated: December 14, 2026</Text>
 
       <Section title="1. Acceptance of Terms">
         <P>By downloading or using Kurspal ("the App"), you agree to be bound by these Terms of Service. If you do not agree, do not use the App.</P>
@@ -90,7 +90,7 @@ function TermsContent() {
       </Section>
 
       <Section title="4. User Accounts">
-        <P>You sign in via Replit authentication. You are responsible for maintaining the confidentiality of your account and for all activities that occur under your account. Notify us immediately of any unauthorized use.</P>
+        <P>You sign in with an email address and password, or with Google where available. Keep your sign-in details private. You are responsible for activity under your account. Tell us right away about any unauthorized use.</P>
       </Section>
 
       <Section title="5. Acceptable Use">
@@ -111,7 +111,7 @@ function TermsContent() {
       </Section>
 
       <Section title="8. Subscriptions and Billing">
-        <P>Kurspal offers a 7-day free trial followed by optional paid subscription plans (monthly or annual). Subscriptions are processed through Apple's App Store (iOS) and are subject to Apple's terms. You may cancel at any time through your device's subscription settings. Refunds are handled per Apple's standard refund policy.</P>
+        <P>Kurspal has a free plan with a daily limit on AI requests, and optional paid plans. Subscriptions bought in the App are billed by Apple or Google Play, and any trial is shown before you buy. They renew until cancelled. You can cancel at any time in your store settings. Refunds follow the policy of the company that billed you.</P>
       </Section>
 
       <Section title="9. Intellectual Property">
@@ -136,14 +136,15 @@ function TermsContent() {
 function PrivacyContent() {
   return (
     <>
-      <Text style={s.updated}>Last updated: May 8, 2026</Text>
+      <Text style={s.updated}>Last updated: December 14, 2026</Text>
 
       <Section title="1. Information We Collect">
         <P>We collect the following types of information when you use Kurspal:</P>
-        <Li><Text style={s.bold}>Account information:</Text> Your name, email address, and profile picture from your Replit account (via OAuth sign-in).</Li>
-        <Li><Text style={s.bold}>Course content:</Text> Text, notes, syllabi, and materials you upload or type into the App.</Li>
-        <Li><Text style={s.bold}>Usage data:</Text> How often you use AI features, which features you access, and your daily usage count (for free-tier enforcement).</Li>
-        <Li><Text style={s.bold}>Device information:</Text> Device type, operating system version, and app version for debugging and support.</Li>
+        <Li><Text style={s.bold}>Account information:</Text> Your email address, and your name and profile picture if you provide them or sign in with Google. Sign-in is handled by Clerk. We never see your password.</Li>
+        <Li><Text style={s.bold}>Course content:</Text> Courses, notes, syllabi, assignments, drafts and writing samples you add to Kurspal.</Li>
+        <Li><Text style={s.bold}>Usage data:</Text> Which AI features you use, how often, and your daily count. We also store your time zone, so your daily limit resets at the right time.</Li>
+        <Li><Text style={s.bold}>Subscription information:</Text> Your plan and its status. We don't receive your full card number.</Li>
+        <Li><Text style={s.bold}>Technical information:</Text> Basic details such as your IP address and browser or device type, which our service providers receive when you connect.</Li>
       </Section>
 
       <Section title="2. How We Use Your Information">
@@ -157,11 +158,11 @@ function PrivacyContent() {
 
       <Section title="3. AI Processing — OpenAI">
         <P>Kurspal uses OpenAI's API to power its AI features. When you use any AI feature (Explain, Draft, Refine, Quiz, Scan, etc.), the content you provide — including your prompt, course materials context, and any images — is transmitted to OpenAI's servers for processing.</P>
-        <P>OpenAI processes this data under its own Privacy Policy and API usage policies. We encourage you to review OpenAI's privacy policy at openai.com/policies/privacy-policy. We do not use your data to train OpenAI models.</P>
+        <P>OpenAI processes this data under its own Privacy Policy and API usage policies. We encourage you to review OpenAI's privacy policy at openai.com/policies/privacy-policy. We do not use your content to train AI models.</P>
       </Section>
 
       <Section title="4. Data Storage">
-        <P>Your account data, courses, materials, assignments, and drafts are stored in a secure PostgreSQL database. User sessions are stored server-side and expire after inactivity. We use industry-standard security measures to protect your data.</P>
+        <P>Your account data, courses, materials, assignments and drafts are stored in a database hosted by Neon. The service runs on Render. Clerk manages your sign-in sessions. Data is encrypted while it travels between your device and our servers.</P>
       </Section>
 
       <Section title="5. Camera and Photo Library">
@@ -169,19 +170,23 @@ function PrivacyContent() {
       </Section>
 
       <Section title="6. Payments">
-        <P>Subscription payments are processed through Apple's App Store. We do not collect or store your payment card information. Apple handles all billing under its own privacy policy.</P>
+        <P>Payments are processed by Apple's App Store, Google Play, or Stripe on the website. We do not collect or store your card details. Each company handles billing under its own privacy policy.</P>
       </Section>
 
       <Section title="7. Data Sharing">
         <P>We do not sell your personal information. We share data only with:</P>
         <Li><Text style={s.bold}>OpenAI</Text> — to process AI requests (as described above).</Li>
-        <Li><Text style={s.bold}>RevenueCat</Text> — to manage in-app subscriptions.</Li>
-        <Li><Text style={s.bold}>Replit</Text> — as our hosting and authentication provider.</Li>
+        <Li><Text style={s.bold}>Clerk</Text> — to manage accounts and sign-in, including Google sign-in.</Li>
+        <Li><Text style={s.bold}>Render and Neon</Text> — to run the service and store its database.</Li>
+        <Li><Text style={s.bold}>RevenueCat</Text> — to manage in-app subscriptions on mobile.</Li>
+        <Li><Text style={s.bold}>Stripe</Text> — to process web subscription payments.</Li>
+        <Li><Text style={s.bold}>Sentry</Text> — to receive crash and error reports, if turned on. Reports include technical details and your account ID, not your notes or drafts.</Li>
+        <Li><Text style={s.bold}>PostHog</Text> — to understand which features are used, if turned on, tied to your account ID. We do not send the text of your notes, drafts or chats.</Li>
         <Li><Text style={s.bold}>Legal requirements</Text> — if required by law or to protect the rights and safety of users.</Li>
       </Section>
 
       <Section title="8. Data Retention">
-        <P>We retain your data as long as your account is active. You may request deletion of your account and all associated data by contacting us at admin@kurspal.com or by using the "Delete Account" option in Settings. We will process deletion requests within 30 days.</P>
+        <P>We keep your data while your account is active. You can delete your account in the phone app under Settings → Delete account, or by emailing admin@kurspal.com. The app deletes your account and course content right away. We complete email requests within 30 days. Deleting your account also cancels a subscription bought on our website. Payment companies may keep billing records as the law requires. Subscriptions bought through Apple or Google must be cancelled in your store settings.</P>
       </Section>
 
       <Section title="9. Children's Privacy">

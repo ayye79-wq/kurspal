@@ -23,12 +23,15 @@ export default function DeleteAccountPage() {
           <h2 style={{ fontSize: 20, fontWeight: 700, color: "#fff", marginBottom: 16 }}>
             How to request deletion
           </h2>
+          <p style={{ color: "#94a3b8", fontSize: 15, lineHeight: 1.6, marginBottom: 16 }}>
+            In the phone app, go to Settings → Delete account. Your account is deleted right away. You can also ask us by email:
+          </p>
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             {[
               {
                 step: "1",
                 title: "Email us",
-                body: <>Send an email to <a href="mailto:support@kurspal.com" style={{ color: "#7c5cfc" }}>support@kurspal.com</a> with the subject line <strong style={{ color: "#e2e8f0" }}>"Delete my account"</strong> from the email address associated with your Kurspal account.</>,
+                body: <>Send an email to <a href="mailto:admin@kurspal.com" style={{ color: "#7c5cfc" }}>admin@kurspal.com</a> with the subject line <strong style={{ color: "#e2e8f0" }}>"Delete my account"</strong> from the email address associated with your Kurspal account.</>,
               },
               {
                 step: "2",
@@ -114,7 +117,7 @@ export default function DeleteAccountPage() {
           <p style={{ color: "#94a3b8", fontSize: 15, lineHeight: 1.6 }}>
             Kurspal uses Stripe for payment processing. Stripe retains billing records independently in accordance with their own{" "}
             <a href="https://stripe.com/privacy" target="_blank" rel="noopener noreferrer" style={{ color: "#7c5cfc" }}>Privacy Policy</a>.
-            We will request deletion of your customer record from Stripe as part of the deletion process.
+            Deleting your account also deletes your customer record at Stripe, which cancels any subscription bought on this website. Subscriptions bought through Apple or Google Play must be cancelled in your store settings.
           </p>
         </section>
 
@@ -124,7 +127,7 @@ export default function DeleteAccountPage() {
         }}>
           <p style={{ color: "#94a3b8", fontSize: 15, margin: 0 }}>
             Questions? Contact us at{" "}
-            <a href="mailto:support@kurspal.com" style={{ color: "#7c5cfc" }}>support@kurspal.com</a>
+            <a href="mailto:admin@kurspal.com" style={{ color: "#7c5cfc" }}>admin@kurspal.com</a>
           </p>
         </div>
       </div>

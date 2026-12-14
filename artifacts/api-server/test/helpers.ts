@@ -44,10 +44,39 @@ export const fakeOpenAI = {
 
 // Stripe: the sync library accepts any signature here (it is trusted to verify in
 // production), and subscriptions.list answers from `stripe.liveSubscriptionFor`.
-export const stripe = { liveSubscriptionFor: null as string | null };
+export const stripe = {
+  liveSubscriptionFor: null as string | null,
+  // Error code customers.del fails with, if any.
+  deleteError: null as string | null,
+  deletedCustomers: [] as string[],
+  portalConfigurations: [] as { id: string; metadata: Record<string, string> }[],
+  portalSessions: [] as Record<string, unknown>[],
+};
 export const fakeStripeClient = {
   getStripeSync: async () => ({ processWebhook: async () => undefined }),
   getUncachableStripeClient: async () => ({
+    customers: {
+      del: async (id: string) => {
+        if (stripe.deleteError) throw Object.assign(new Error("Stripe error"), { code: stripe.deleteError });
+        stripe.deletedCustomers.push(id);
+      },
+    },
+    billingPortal: {
+      configurations: {
+        list: async () => ({ data: stripe.portalConfigurations }),
+        create: async (params: { metadata: Record<string, string> }) => {
+          const made = { ...params, id: `bpc_${stripe.portalConfigurations.length + 1}` };
+          stripe.portalConfigurations.push(made);
+          return made;
+        },
+      },
+      sessions: {
+        create: async (params: Record<string, unknown>) => {
+          stripe.portalSessions.push(params);
+          return { url: "https://billing.stripe.com/p/session/test" };
+        },
+      },
+    },
     subscriptions: {
       list: async ({ customer }: { customer: string }) => ({
         data: customer === stripe.liveSubscriptionFor ? [{ id: "sub_live_1", status: "active" }] : [],

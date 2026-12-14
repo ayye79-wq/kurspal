@@ -97,6 +97,19 @@ router.post("/stripe/checkout", requireAuth, async (req: Request, res: Response)
   }
 });
 
+router.post("/stripe/portal", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user = await stripeStorage.getUser(req.clerkUserId!);
+    if (!user?.stripeCustomerId) { res.status(404).json({ error: "No web billing for this account" }); return; }
+
+    const session = await stripeService.createPortalSession(user.stripeCustomerId, `${req.protocol}://${req.get("host")}/courses`);
+    res.json({ url: session.url });
+  } catch (err: any) {
+    req.log.error({ err }, "Billing portal failed");
+    res.status(500).json({ error: "Billing portal failed" });
+  }
+});
+
 router.get("/stripe/subscription", requireAuth, async (req: Request, res: Response) => {
   try {
     const user = await stripeStorage.getUser(req.clerkUserId!);
