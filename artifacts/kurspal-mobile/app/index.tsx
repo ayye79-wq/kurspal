@@ -155,7 +155,7 @@ export default function LandingScreen() {
       </View>
 
       <Animated.View style={[s.proofRow, { opacity: btno }]}>
-        {["No fluff, just clarity", "Ready-to-use answers", "Drafts in your style"].map((p) => (
+        {["No fluff, just clarity", "Clear explanations", "Drafts in your style"].map((p) => (
           <View key={p} style={s.proofItem}>
             <Feather name="check" size={12} color="#8860f7" />
             <Text style={s.proofText}>{p}</Text>

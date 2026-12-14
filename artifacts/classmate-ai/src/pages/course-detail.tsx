@@ -514,7 +514,7 @@ export default function CourseDetailPage() {
           <div className="flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-medium" style={{ backgroundColor: m.accentBg, color: m.accentText }}>
             <span>
               {activeMode === "explain" && "Paste your lecture notes or a concept — I'll break it down simply."}
-              {activeMode === "discussion" && "Paste the discussion prompt — I'll write a natural, human-sounding post."}
+              {activeMode === "discussion" && "Paste the discussion prompt — I'll write a starting draft for you to edit."}
               {activeMode === "assignment" && "Paste the assignment instructions — I'll give you an outline and next steps."}
             </span>
             <button onClick={() => setActiveMode("chat")} className="opacity-60 hover:opacity-100 ml-3 shrink-0">✕</button>

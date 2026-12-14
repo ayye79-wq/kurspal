@@ -191,7 +191,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
                   <Sparkles className="w-6 h-6 text-primary" />
                 </div>
                 <h1 className="text-2xl font-bold mb-1">Drop your notes. I'll break it down.</h1>
-                <p className="text-muted-foreground text-sm mb-5">Clear explanation. Key points. Ready-to-use answers.</p>
+                <p className="text-muted-foreground text-sm mb-5">Clear explanation. Key points. Easy to review.</p>
               </>
             )}
 

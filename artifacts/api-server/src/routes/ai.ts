@@ -31,6 +31,12 @@ const router: IRouter = Router();
 // Scoped to /ai so routers mounted after this one (e.g. public Stripe routes) stay reachable.
 router.use("/ai", requireAuth, requireAiQuota);
 
+// Every draft is a starting point the student edits. The AI writes plainly and in the
+// student's style; it is never asked to hide that it helped (see Terms, Academic Integrity).
+const DRAFT_RULES = `This is a starting draft for the student to check, edit and make their own. Write clearly and plainly, in specific words. Skip filler such as "In conclusion", "It is important to note" or "In today's society".
+
+Never invent personal experiences, quotes, statistics or sources. Where the post needs something only the student can supply, leave a short note in square brackets, for example [add your own example of this].`;
+
 function setupSSE(res: import("express").Response): void {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
@@ -172,17 +178,19 @@ router.post("/ai/draft", async (req, res): Promise<void> => {
     ? `\n\nThe angle we're going with: ${ideaDirection}`
     : "";
   const toneInstruction = toneSummary
-    ? `\n\nThis person's writing style: ${toneSummary}. Write so it sounds exactly like them — their vocabulary, their sentence rhythm, their level of formality. Don't upgrade their language or make it more polished than they'd naturally write.`
-    : "\n\nWrite like a real student wrote this — thoughtful, clear, with their own voice. Not polished to the point of sounding fake. No AI tells: no 'In conclusion', no 'It is important to note', no 'In today's rapidly evolving world'.";
+    ? `\n\nThis person's writing style: ${toneSummary}. Follow that style: similar vocabulary, sentence rhythm and level of formality.`
+    : "\n\nUse a natural, conversational tone that suits a class discussion.";
 
   await streamCompletion(res, [
     {
       role: "system",
-      content: `You are a classmate helping write a discussion response together.${classContext} The goal is a post that sounds authentically human — like someone who actually engaged with the material, not like they ran it through AI.
+      content: `You are a classmate helping write a discussion response together.${classContext} The goal is a clear post that engages with the material and gives the student a real point to develop.
 
-When course materials are available, weave in specific concepts, readings, or examples from class naturally — the way a student who was paying attention would. Don't announce it ("According to the syllabus..."), just use it.
+${DRAFT_RULES}
 
-Write 150-250 words. Use the first person. Sound real.${toneInstruction}${directionLine}${courseContext}`,
+When course materials are available, use specific concepts, readings or examples from class where they support the point.
+
+Write 150-250 words in the first person. Take a clear position.${toneInstruction}${directionLine}${courseContext}`,
     },
     {
       role: "user",
@@ -204,14 +212,14 @@ router.post("/ai/refine", async (req, res): Promise<void> => {
   const { currentDraft, instruction, prompt, toneSummary, courseId } = parsed.data;
   const courseContext = await buildCourseContext(req.clerkUserId!, courseId);
   const toneInstruction = toneSummary
-    ? `\n\nTheir writing voice: ${toneSummary}. Every edit should stay true to that voice — don't make it more formal, don't clean it up beyond what they'd write.`
-    : "\n\nKeep their natural voice intact. Don't over-polish. It should still sound like a real student wrote it.";
+    ? `\n\nTheir writing voice: ${toneSummary}. Keep to that style.`
+    : "\n\nKeep their own wording and tone wherever the note doesn't ask for a change.";
   const promptContext = prompt ? `\n\nOriginal discussion prompt: ${prompt}` : "";
 
   await streamCompletion(res, [
     {
       role: "system",
-      content: `You are a classmate helping edit a discussion post based on a specific note. Apply exactly what was asked. Don't rewrite things that weren't mentioned. Keep it human.
+      content: `You are a classmate helping edit a discussion post based on a specific note. Apply exactly what was asked. Don't rewrite things that weren't mentioned. Never invent personal experiences, quotes, statistics or sources. Leave any notes in [square brackets] for the student to fill in, unless asked to change them.
 
 Output ONLY the revised post — no explanation, no "here's what I changed", no preamble.${toneInstruction}${promptContext}${courseContext}`,
     },
@@ -235,19 +243,21 @@ router.post("/ai/classmate-replies", async (req, res): Promise<void> => {
   const { originalPrompt, classmatePost, toneSummary, courseId } = parsed.data;
   const courseContext = await buildCourseContext(req.clerkUserId!, courseId);
   const toneInstruction = toneSummary
-    ? `\n\nTheir voice: ${toneSummary}. Both replies should sound like them.`
-    : "\n\nWrite in a genuine, conversational student voice — not stiff, not overly academic.";
+    ? `\n\nTheir voice: ${toneSummary}. Both replies should follow that style.`
+    : "\n\nUse a natural, conversational tone — not stiff, not overly academic.";
 
   await streamCompletion(res, [
     {
       role: "system",
       content: `You are a classmate helping write a reply to someone else's discussion post. Give two options — because there's always more than one way to respond.
 
-Option 1 should agree and build: find the strongest part of what they said, confirm it, and then add something new — a detail they missed, a connection to something else from class, a personal example.
+Option 1 should agree and build: find the strongest part of what they said, confirm it, and then add something new — a detail they missed, or a connection to something else from class.
 
 Option 2 should push back or add nuance: respectfully challenge an assumption, offer a counterpoint, or complicate something they oversimplified. Not hostile — just intellectually honest.
 
-Both replies should be 75-120 words. Both should sound like a real student, not a bot. No opener like "Great post!" or "I really liked how you..."${toneInstruction}
+Both replies should be 75-120 words. Skip openers like "Great post!" or "I really liked how you..."${toneInstruction}
+
+${DRAFT_RULES}
 
 If course materials are available, either option can draw on specific class content naturally.${courseContext}
 
@@ -297,7 +307,7 @@ router.post("/ai/chat", async (req, res): Promise<void> => {
 Start with a relevant emoji, then give ONE vivid real-world example in 2–3 sentences. Make it something the student can picture — something they'd screenshot and send to a friend. Connect it to something they already know.
 
 ## Say it like this
-ONE sentence. The exact words a student could say in class or write in a discussion post to sound like they truly get it. Confident, clear, not robotic.
+ONE clear sentence that puts the idea in plain words, as an example of how the student could explain it to someone else.
 
 ## If you remember ONE thing…
 One short, punchy sentence in bold. The single most important takeaway from everything above. The thing that should stick even after they forget everything else.
@@ -305,7 +315,9 @@ One short, punchy sentence in bold. The single most important takeaway from ever
 ---
 No intro. No "Great question!" No "In conclusion." Start directly with ## What this means.`;
   } else if (mode === "discussion") {
-    modeInstructions = `\n\nThe student needs help writing a DISCUSSION POST. Write one that sounds like a real student who actually thought about this — not robotic, not AI-polished, not starting with "In today's society...". Natural voice. 150-250 words. Make an actual argument or take a real position. If course materials are available, weave in a specific concept or reading naturally — the way someone who was paying attention would, not by announcing it.`;
+    modeInstructions = `\n\nThe student needs help writing a DISCUSSION POST. Write 150-250 words in a natural, conversational tone. Make an actual argument or take a clear position. If course materials are available, use a specific concept or reading that supports the point.
+
+${DRAFT_RULES}`;
   } else if (mode === "assignment") {
     modeInstructions = `\n\nThe student needs help with an ASSIGNMENT. Don't write it for them — guide them through it. First, cut through the academic language and say in plain English what it's actually asking. Then give a concrete outline: what each part should do, in what order, and roughly how much to say for each. End with one sentence on where to start. Make it feel like a knowledgeable classmate sitting next to them walking through it together.`;
   }
