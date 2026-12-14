@@ -5,6 +5,9 @@ import { LiveDemo } from "../components/live-demo";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
+const APP_STORE_URL = "https://apps.apple.com/app/id6767239690";
+const GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=com.kurspal.app";
+
 const STEPS = [
   {
     n: "01",
@@ -24,7 +27,7 @@ const STEPS = [
     n: "03",
     icon: <PenLine className="w-5 h-5" />,
     title: "Get a draft in your voice",
-    desc: "Clear, natural writing that sounds like you — ready to submit or refine.",
+    desc: "A first draft that follows your writing style, for you to check, edit and make your own.",
     color: "#2dd4bf",
   },
 ];
@@ -46,7 +49,7 @@ const EXAMPLES = [
     prompt: "Help me start my psychology assignment on cognitive dissonance.",
     tag: "Start my assignment",
     tagColor: "#2dd4bf",
-    output: "Your assignment is asking you to explain the theory, give a real-world example, and analyze how people resolve dissonance. Strong angle: start with the 2004 study where smokers downplayed health risks rather than quit — it makes the theory immediately concrete. Structure: (1) define cognitive dissonance in your own words, (2) walk through the smoker example, (3) compare two resolution strategies — attitude change vs. rationalization. This gives you a clear 3-part argument to write to.",
+    output: "Your assignment is asking you to explain the theory, give a real-world example, and analyze how people resolve dissonance. Strong angle: start with a smoker who knows the risks but keeps smoking — it makes the theory immediately concrete. Structure: (1) define cognitive dissonance in your own words, (2) walk through the smoker example, (3) compare two resolution strategies — attitude change vs. rationalization. This gives you a clear 3-part argument to write to.",
   },
 ];
 
@@ -67,9 +70,11 @@ export default function LandingPage() {
     return <Redirect to="/courses" />;
   }
 
-  const signUp = () => openSignUp({});
-  const signIn = () => openSignIn({});
+  return <LandingContent signUp={() => openSignUp({})} signIn={() => openSignIn({})} />;
+}
 
+/** The page itself, with no sign-in hooks, so the build can also save it as plain HTML (see src/prerender.tsx). */
+export function LandingContent({ signUp, signIn }: { signUp: () => void; signIn: () => void }) {
   return (
     <div className="min-h-screen" style={{ background: "#0a0812", color: "#e4e7f0" }}>
 
@@ -117,17 +122,17 @@ export default function LandingPage() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60" style={{ background: "#7c5cfc" }} />
                 <span className="relative inline-flex rounded-full h-1.5 w-1.5" style={{ background: "#7c5cfc" }} />
               </span>
-              Your AI classmate is ready
+              What's stressing you out today?
             </div>
 
             <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-white leading-tight tracking-tight mb-5">
-              What's stressing<br />
+              The AI study companion<br />
               <span style={{ background: "linear-gradient(135deg, #7c5cfc 0%, #4f8ef7 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
-                you out today?
+                that knows your course
               </span>
             </h1>
             <p className="text-lg sm:text-xl max-w-2xl mx-auto leading-relaxed mb-8" style={{ color: "hsl(220 10% 68%)" }}>
-              Upload your syllabus and Kurspal breaks down assignments and drafts discussion posts that sound like <span className="font-semibold text-white">you</span> — grounded in <span className="font-semibold text-white">your actual course materials</span>, not a generic ChatGPT answer.
+              Upload your syllabus and Kurspal breaks down assignments and drafts discussion posts that sound like <span className="font-semibold text-white">you</span> — grounded in <span className="font-semibold text-white">your actual course materials</span>, not generic answers.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-10">
@@ -138,12 +143,16 @@ export default function LandingPage() {
               >
                 Start your first assignment free <ArrowRight className="w-4 h-4" />
               </button>
-              <p className="text-xs" style={{ color: "hsl(220 10% 56%)" }}>Free to start · no credit card</p>
+              <p className="text-xs" style={{ color: "hsl(220 10% 56%)" }}>Free plan · no credit card</p>
             </div>
+            <p className="text-sm -mt-4 mb-8" style={{ color: "hsl(220 10% 64%)" }}>
+              Also for <a href={APP_STORE_URL} className="font-semibold underline text-white">iPhone</a> and{" "}
+              <a href={GOOGLE_PLAY_URL} className="font-semibold underline text-white">Android</a>
+            </p>
 
             {/* Trust strip */}
             <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
-              {["No fluff, just clarity", "Sounds like you, not AI", "Learns your syllabus", "Ready to submit faster"].map(item => (
+              {["No fluff, just clarity", "Follows your writing style", "Learns your syllabus", "You make the final edits"].map(item => (
                 <span key={item} className="flex items-center gap-1.5 text-xs font-medium" style={{ color: "hsl(220 10% 68%)" }}>
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" style={{ color: "#7c5cfc" }} />
                   {item}
@@ -177,7 +186,7 @@ export default function LandingPage() {
         <section className="py-10">
           <div className="text-center mb-10">
             <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "hsl(256 90% 67%)" }}>How it works</p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-white">Paste → Break down → Draft → Submit</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white">Paste → Break down → Draft → Make it yours</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -209,9 +218,9 @@ export default function LandingPage() {
         {/* ── Real examples with output ── */}
         <section className="py-10">
           <div className="text-center mb-10">
-            <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "hsl(256 90% 67%)" }}>Real examples</p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-white">See the transformation</h2>
-            <p className="text-sm mt-2" style={{ color: "hsl(220 10% 62%)" }}>Actual prompts. Actual output. This is what you get.</p>
+            <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "hsl(256 90% 67%)" }}>Examples</p>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white">See how it can help</h2>
+            <p className="text-sm mt-2" style={{ color: "hsl(220 10% 62%)" }}>Sample prompts, and the kind of help Kurspal gives.</p>
           </div>
 
           <div className="space-y-4">
@@ -262,9 +271,9 @@ export default function LandingPage() {
                 <Mic className="w-6 h-6" style={{ color: "#9d80ff" }} />
               </div>
               <div className="flex-1">
-                <h2 className="text-xl font-bold text-white mb-2">Sounds like YOU, not AI</h2>
+                <h2 className="text-xl font-bold text-white mb-2">Drafts in your own style</h2>
                 <p className="text-sm leading-relaxed" style={{ color: "hsl(220 10% 68%)" }}>
-                  Paste a few sentences you've written before and Kurspal learns your voice — your sentence length, your vocabulary, your tone. Every draft matches your natural style, so the writing genuinely reads as yours instead of a generic AI essay.
+                  Paste a few sentences you've written before and Kurspal learns your voice — your sentence length, your vocabulary, your tone. Drafts start closer to how you write, so there's less to rework when you edit.
                 </p>
               </div>
             </div>
@@ -280,7 +289,7 @@ export default function LandingPage() {
               </div>
               <h3 className="font-bold text-white mb-2">Knows your actual course</h3>
               <p className="text-sm leading-relaxed" style={{ color: "hsl(220 10% 64%)" }}>
-                Upload your syllabus, lecture notes, or reading materials. Kurspal references them when answering questions so responses match exactly what your professor taught.
+                Upload your syllabus, lecture notes, or reading materials. Kurspal references them when answering questions so answers stay close to what your professor is teaching.
               </p>
             </div>
             <div className="rounded-2xl px-6 py-6" style={{ background: "hsl(225 16% 10%)", border: "1px solid hsl(225 12% 18%)" }}>
@@ -289,7 +298,7 @@ export default function LandingPage() {
               </div>
               <h3 className="font-bold text-white mb-2">You're in control</h3>
               <p className="text-sm leading-relaxed" style={{ color: "hsl(220 10% 64%)" }}>
-                Refine any draft with a single instruction — "make it more formal", "add a counterargument", "shorten it". You stay in the driver's seat, Kurspal handles the heavy lifting.
+                Refine any draft with a single instruction — "make it more formal", "add a counterargument", "shorten it". You decide what stays. Check your school's rules on AI tools before you use a draft in graded work.
               </p>
             </div>
           </div>
@@ -355,13 +364,13 @@ export default function LandingPage() {
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60" style={{ background: "#7c5cfc" }} />
                   <span className="relative inline-flex rounded-full h-1.5 w-1.5" style={{ background: "#7c5cfc" }} />
                 </span>
-                No credit card required
+                Free plan · no card needed
               </div>
               <h2 className="text-3xl sm:text-4xl font-extrabold text-white mb-3 tracking-tight">
                 Start your first assignment free
               </h2>
               <p className="text-base mb-8 max-w-md mx-auto" style={{ color: "hsl(220 10% 64%)" }}>
-                7 days of full access. Then $4.99/month or $39.99/year — less than a single tutoring session.
+                The free plan includes 10 AI requests a day. Premium starts with a 7-day free trial, then $4.99/month or $39.99/year. The trial needs a card; cancel anytime.
               </p>
               <button
                 onClick={signUp}
@@ -383,6 +392,7 @@ export default function LandingPage() {
           <span>© 2026 Kurspal · your AI classmate for college</span>
           <div className="flex items-center gap-4">
             <a href={`${basePath}/privacy`} className="hover:text-foreground transition-colors">Privacy</a>
+            <a href={`${basePath}/terms`} className="hover:text-foreground transition-colors">Terms</a>
             <a href={`${basePath}/support`} className="hover:text-foreground transition-colors">Support</a>
             <button onClick={signIn} className="hover:text-foreground transition-colors">Sign in</button>
           </div>

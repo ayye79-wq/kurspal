@@ -1,13 +1,21 @@
-import React, { useState } from "react";
+import React from "react";
 import { Shield, BookOpen, Sparkles } from "lucide-react";
 
 type Tab = "privacy" | "terms";
 
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+export function TermsPage() {
+  return <LegalPage page="terms" />;
+}
+
 export default function PrivacyPage() {
-  const [tab, setTab] = useState<Tab>(() => {
-    if (typeof window !== "undefined" && window.location.hash === "#terms") return "terms";
-    return "privacy";
-  });
+  return <LegalPage page="privacy" />;
+}
+
+function LegalPage({ page }: { page: Tab }) {
+  // Older links used /privacy#terms.
+  const tab: Tab = typeof window !== "undefined" && window.location.hash === "#terms" ? "terms" : page;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -21,8 +29,8 @@ export default function PrivacyPage() {
             <span className="font-bold text-base tracking-tight">Kurspal</span>
           </div>
           <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
-            <button
-              onClick={() => setTab("privacy")}
+            <a
+              href={`${basePath}/privacy`}
               className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
                 tab === "privacy"
                   ? "bg-card text-foreground shadow-sm"
@@ -30,9 +38,9 @@ export default function PrivacyPage() {
               }`}
             >
               Privacy Policy
-            </button>
-            <button
-              onClick={() => setTab("terms")}
+            </a>
+            <a
+              href={`${basePath}/terms`}
               className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
                 tab === "terms"
                   ? "bg-card text-foreground shadow-sm"
@@ -40,7 +48,7 @@ export default function PrivacyPage() {
               }`}
             >
               Terms of Service
-            </button>
+            </a>
           </div>
         </div>
       </header>

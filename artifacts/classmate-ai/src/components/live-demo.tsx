@@ -220,7 +220,7 @@ export function LiveDemo({ onSignUp }: { onSignUp: () => void }) {
             </div>
             <p className="text-base font-bold text-white mb-1.5">You've used up the free demo</p>
             <p className="text-sm mb-4 max-w-sm mx-auto" style={{ color: "hsl(220 10% 64%)" }}>
-              Create a free account to keep going — 7 days of full access, no credit card.
+              Create a free account to keep going — 10 AI requests a day, no credit card.
             </p>
             <button
               onClick={onSignUp}
@@ -239,7 +239,7 @@ export function LiveDemo({ onSignUp }: { onSignUp: () => void }) {
             style={{ borderTop: "1px solid hsl(225 12% 16%)", background: "linear-gradient(135deg, hsl(256 30% 12%) 0%, hsl(225 20% 10%) 100%)" }}
           >
             <p className="text-sm text-center sm:text-left" style={{ color: "hsl(220 10% 78%)" }}>
-              <span className="font-bold text-white">Like that?</span> Sign up free to save it, add your courses, and get unlimited answers.
+              <span className="font-bold text-white">Like that?</span> Sign up free to add your courses and keep going.
             </p>
             <button
               onClick={onSignUp}

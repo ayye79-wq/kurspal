@@ -47,10 +47,10 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Server routes must reach the server: without this the service worker answered
-        // navigations like the Clerk Google callback (/api/__clerk/v1/oauth_callback)
-        // with the app's index.html, so Google sign-in never completed.
-        navigateFallbackDenylist: [/^\/api\//],
+        // The service worker may answer only for the app's own screens. Everything else must reach the server:
+        // the Clerk Google callback (/api/__clerk/v1/oauth_callback) never completed when it got index.html
+        // instead, and public pages and real 404s come from the server too.
+        navigateFallbackAllowlist: [/^\/(?:courses|assignments|workspace|tone-profile|checkout|sign-in|sign-up)(?:\/|$)/],
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
         runtimeCaching: [
           {

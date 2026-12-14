@@ -16,11 +16,11 @@ const FAQS = [
   },
   {
     q: "How do I cancel my subscription?",
-    a: "On iOS, go to Settings → Apple ID → Subscriptions → Kurspal and tap Cancel. On the web, contact us at admin@kurspal.com and we'll handle it right away.",
+    a: "On iOS, go to Settings → Apple ID → Subscriptions → Kurspal and tap Cancel. On Android, open Google Play → Payments & subscriptions → Subscriptions. On the web, contact us at admin@kurspal.com and we'll handle it right away.",
   },
   {
     q: "I hit my daily limit — what now?",
-    a: "Free accounts get 10 AI requests per day. Upgrade to Premium for unlimited usage, or wait for the daily reset at midnight UTC (8 pm Eastern).",
+    a: "Free accounts get 10 AI requests per day. Upgrade to Premium for unlimited usage, or wait for the daily reset at midnight your local time.",
   },
   {
     q: "Can I delete my account?",

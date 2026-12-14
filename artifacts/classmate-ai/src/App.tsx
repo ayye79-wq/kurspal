@@ -19,7 +19,7 @@ import CoursesPage from "@/pages/courses";
 import CourseDetailPage from "@/pages/course-detail";
 import CheckoutSuccess from "@/pages/checkout-success";
 import CheckoutCancel from "@/pages/checkout-cancel";
-import PrivacyPage from "@/pages/privacy";
+import PrivacyPage, { TermsPage } from "@/pages/privacy";
 import SupportPage from "@/pages/support";
 import DeleteAccountPage from "@/pages/delete-account";
 import LandingPage from "@/pages/landing";
@@ -138,6 +138,10 @@ function AuthenticatedApp() {
   const { accepted: aiConsented, accept: acceptAi } = useAiConsent();
 
   if (!isLoaded) {
+    // New visitors already see the homepage the server sent; keep it instead of flashing a spinner.
+    // Clerk sets __client_uat to a non-zero time while someone is signed in.
+    const hasSession = /(?:^|;\s*)__client_uat(?:_\w+)?=[1-9]/.test(document.cookie);
+    if (location === "/" && !hasSession) return <LandingPage />;
     return (
       <div className="flex min-h-[100dvh] items-center justify-center" style={{ background: "#0d0e13" }}>
         <div className="w-6 h-6 rounded-full border-2 border-[#7c5cfc] border-t-transparent animate-spin" />
@@ -204,7 +208,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/sign-in/*?" component={SignInPage} />
             <Route path="/sign-up/*?" component={SignUpPage} />
             <Route path="/privacy" component={PrivacyPage} />
-            <Route path="/terms" component={PrivacyPage} />
+            <Route path="/terms" component={TermsPage} />
             <Route path="/support" component={SupportPage} />
             <Route path="/delete-account" component={DeleteAccountPage} />
             <Route component={AuthenticatedApp} />

@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import * as Sentry from "@sentry/node";
 import express, { type Express } from "express";
 import cors from "cors";
@@ -12,6 +10,7 @@ import {
 } from "./middlewares/clerkProxyMiddleware";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { serveWebApps } from "./lib/webApps";
 import { WebhookHandlers } from "./webhookHandlers";
 
 const app: Express = express();
@@ -98,21 +97,7 @@ app.use(
 
 app.use("/api", router);
 
-// Off Replit there is no static router in front of the API, so this server also
-// serves the built web apps (paths are relative to the repo root).
-const webApps = [
-  { base: "/kurspal-app", dir: "artifacts/kurspal-app/dist/public" },
-  { base: "/", dir: "artifacts/classmate-ai/dist/public" },
-];
-for (const { base, dir } of webApps) {
-  const root = path.resolve(process.cwd(), dir);
-  if (!fs.existsSync(path.join(root, "index.html"))) continue;
-  app.use(base, express.static(root, { index: false, maxAge: "1h" }));
-  app.get(base === "/" ? "/{*splat}" : [base, `${base}/{*splat}`], (req, res, next) => {
-    if (req.path.startsWith("/api")) return next();
-    res.sendFile(path.join(root, "index.html"));
-  });
-}
+serveWebApps(app);
 
 // Reports unhandled route errors to Sentry (no-op without SENTRY_DSN), then Express answers 500.
 Sentry.setupExpressErrorHandler(app);
