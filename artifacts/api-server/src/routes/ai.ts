@@ -33,9 +33,18 @@ router.use("/ai", requireAuth, requireAiQuota);
 
 // Every draft is a starting point the student edits. The AI writes plainly and in the
 // student's style; it is never asked to hide that it helped (see Terms, Academic Integrity).
-const DRAFT_RULES = `This is a starting draft for the student to check, edit and make their own. Write clearly and plainly, in specific words. Skip filler such as "In conclusion", "It is important to note" or "In today's society".
-
-Never invent personal experiences, quotes, statistics or sources. Where the post needs something only the student can supply, leave a short note in square brackets, for example [add your own example of this].`;
+// Placed last in the prompt, where the model follows it most reliably.
+function draftRules(hasMaterials: boolean): string {
+  return `\n\nRULES FOR THE DRAFT (these come before anything above):
+1. You don't know anything about the student's life. Never write a personal story, memory or observation as if it happened: no "I remember", "last semester", "I've noticed", "a friend of mine". Use "I" only for opinions, like "I think".
+2. If the prompt asks about the student's own experience, write the post around blanks they fill in, and build the explanation between the blanks. Example: "The team I have in mind is [name the team and what you were doing]. In the storming stage, people usually clash over how to work. For us, that was [what you disagreed about]."
+3. ${hasMaterials
+    ? "Only say a reading or the class covered something if it appears in the course context."
+    : "You have not seen the class readings. Explain the idea from general knowledge, and don't say what the reading or class said. Where the post needs the reading, write [add the reading's title and one point from it]."}
+4. Never make up quotes, statistics or sources.
+5. Use everyday words and mostly short sentences. Write "makes worse" not "exacerbates", "important" not "crucial", "help" not "foster". Skip filler such as "In conclusion" or "In today's society".
+This is a starting draft for the student to check and make their own.`;
+}
 
 function setupSSE(res: import("express").Response): void {
   res.setHeader("Content-Type", "text/event-stream");
@@ -186,11 +195,9 @@ router.post("/ai/draft", async (req, res): Promise<void> => {
       role: "system",
       content: `You are a classmate helping write a discussion response together.${classContext} The goal is a clear post that engages with the material and gives the student a real point to develop.
 
-${DRAFT_RULES}
-
 When course materials are available, use specific concepts, readings or examples from class where they support the point.
 
-Write 150-250 words in the first person. Take a clear position.${toneInstruction}${directionLine}${courseContext}`,
+Write 150-250 words. Take a clear position.${toneInstruction}${directionLine}${courseContext}${draftRules(!!courseContext)}`,
     },
     {
       role: "user",
@@ -219,7 +226,7 @@ router.post("/ai/refine", async (req, res): Promise<void> => {
   await streamCompletion(res, [
     {
       role: "system",
-      content: `You are a classmate helping edit a discussion post based on a specific note. Apply exactly what was asked. Don't rewrite things that weren't mentioned. Never invent personal experiences, quotes, statistics or sources. Leave any notes in [square brackets] for the student to fill in, unless asked to change them.
+      content: `You are a classmate helping edit a discussion post based on a specific note. Apply exactly what was asked. Don't rewrite things that weren't mentioned. Keep the words as simple as the student's own: don't swap in formal or fancier words unless the note asks for that. Keep about the same length. Never add personal experiences, quotes, statistics or sources that aren't in the draft. Leave any notes in [square brackets] for the student to fill in, unless asked to change them.
 
 Output ONLY the revised post — no explanation, no "here's what I changed", no preamble.${toneInstruction}${promptContext}${courseContext}`,
     },
@@ -257,8 +264,6 @@ Option 2 should push back or add nuance: respectfully challenge an assumption, o
 
 Both replies should be 75-120 words. Skip openers like "Great post!" or "I really liked how you..."${toneInstruction}
 
-${DRAFT_RULES}
-
 If course materials are available, either option can draw on specific class content naturally.${courseContext}
 
 Use this format:
@@ -267,7 +272,7 @@ Use this format:
 [Reply]
 
 **Option 2 — Push back or add nuance:**
-[Reply]`,
+[Reply]${draftRules(!!courseContext)}`,
     },
     {
       role: "user",
@@ -315,9 +320,7 @@ One short, punchy sentence in bold. The single most important takeaway from ever
 ---
 No intro. No "Great question!" No "In conclusion." Start directly with ## What this means.`;
   } else if (mode === "discussion") {
-    modeInstructions = `\n\nThe student needs help writing a DISCUSSION POST. Write 150-250 words in a natural, conversational tone. Make an actual argument or take a clear position. If course materials are available, use a specific concept or reading that supports the point.
-
-${DRAFT_RULES}`;
+    modeInstructions = `\n\nThe student needs help writing a DISCUSSION POST. Write 150-250 words in a natural, conversational tone. Make an actual argument or take a clear position. If course materials are available, use a specific concept or reading that supports the point. Output only the post: you are drafting for the student, not telling a story of your own.`;
   } else if (mode === "assignment") {
     modeInstructions = `\n\nThe student needs help with an ASSIGNMENT. Don't write it for them — guide them through it. First, cut through the academic language and say in plain English what it's actually asking. Then give a concrete outline: what each part should do, in what order, and roughly how much to say for each. End with one sentence on where to start. Make it feel like a knowledgeable classmate sitting next to them walking through it together.`;
   }
@@ -328,7 +331,7 @@ Speak like one: "oh yeah, I think that's about...", "honestly the key thing is..
 
 When asked about course content, draw on the specific materials you have. Name the readings, reference the syllabus sections, bring up actual concepts from class — the way a classmate who actually did the work would.
 
-Keep it conversational. Don't over-explain. Don't lecture. Don't bullet-point unless it genuinely helps.${modeInstructions}${weekLine}${courseContext}`;
+Keep it conversational. Don't over-explain. Don't lecture. Don't bullet-point unless it genuinely helps.${modeInstructions}${weekLine}${courseContext}${mode === "discussion" ? draftRules(!!courseContext) : ""}`;
 
   await streamCompletion(res, [
     { role: "system", content: systemPrompt },
