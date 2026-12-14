@@ -744,7 +744,7 @@ export default function CourseDetailPage() {
                     </div>
                   </div>
                   <div className="px-6 py-3">
-                    <p className="text-xs text-muted-foreground/50">Sounds natural. Not AI-written.</p>
+                    <p className="text-xs text-muted-foreground/50">A draft in your style. Review it and make it your own.</p>
                   </div>
                 </div>
               )}
@@ -976,7 +976,7 @@ export default function CourseDetailPage() {
                   ref={textareaRef}
                   placeholder={
                     activeMode === "explain"    ? "Paste your notes, textbook page, or confusing concept — I'll break it down clearly." :
-                    activeMode === "discussion" ? "Paste the discussion prompt — I'll draft a response in your voice, not AI voice." :
+                    activeMode === "discussion" ? "Paste the discussion prompt — I'll draft a response in your style for you to edit." :
                     activeMode === "assignment" ? "Paste the assignment instructions — I'll show you how to tackle it step by step." :
                     "Paste your notes, assignment, or confusing topic…"
                   }

@@ -75,7 +75,7 @@ export default function VoiceScreen() {
 
         {/* Intro */}
         <Text style={s.introText}>
-          Paste something you've written. Kurspal will study how you phrase things, your sentence rhythm, your level of formality — and write drafts that sound like <Text style={s.introEm}>you</Text>, not AI.
+          Paste something you've written. Kurspal will study how you phrase things, your sentence rhythm, your level of formality — and write drafts in <Text style={s.introEm}>your</Text> style for you to edit.
         </Text>
 
         {/* Writing sample input */}

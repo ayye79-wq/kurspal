@@ -33,7 +33,7 @@ const ACTIONS = [
     bg: "#1a2e27",
     darkBg: "#16a34a",
     label: "Write my post",
-    sub: "Sounds like you, not AI",
+    sub: "Drafts in your style",
     intent: "write" as const,
   },
   {
@@ -155,7 +155,7 @@ export default function LandingScreen() {
       </View>
 
       <Animated.View style={[s.proofRow, { opacity: btno }]}>
-        {["No fluff, just clarity", "Ready-to-use answers", "Sounds like you, not AI"].map((p) => (
+        {["No fluff, just clarity", "Ready-to-use answers", "Drafts in your style"].map((p) => (
           <View key={p} style={s.proofItem}>
             <Feather name="check" size={12} color="#8860f7" />
             <Text style={s.proofText}>{p}</Text>

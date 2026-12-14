@@ -236,7 +236,7 @@ export default function WorkspaceScreen() {
             <TouchableOpacity style={s.nudgeBanner} onPress={() => router.push("/voice")}>
               <Feather name="mic" size={14} color="#fb923c" />
               <Text style={s.nudgeText}>
-                Set your voice so drafts sound like <Text style={s.nudgeBold}>you</Text>, not AI.{" "}
+                Set your voice so drafts follow <Text style={s.nudgeBold}>your</Text> style.{" "}
                 <Text style={s.nudgeLink}>2 min setup →</Text>
               </Text>
             </TouchableOpacity>

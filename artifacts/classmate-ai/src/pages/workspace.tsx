@@ -271,7 +271,7 @@ export default function Workspace() {
           <p className="text-xs leading-relaxed">
             Your classmate doesn't know your writing voice yet.{" "}
             <Link href="/tone-profile" className="underline font-medium hover:opacity-80">Set it up in 2 minutes</Link>
-            {" "}and drafts will sound like you, not AI.
+            {" "}and drafts will follow your style.
           </p>
         </div>
       )}

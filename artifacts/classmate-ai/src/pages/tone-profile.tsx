@@ -56,7 +56,7 @@ export default function ToneProfilePage() {
       <div>
         <h1 className="text-3xl font-bold mb-2">Your Voice</h1>
         <p className="text-muted-foreground text-sm leading-relaxed">
-          Paste something you've written. Your classmate will study how you phrase things, your sentence rhythm, your level of formality — and write drafts that sound like <em>you</em>, not AI.
+          Paste something you've written. Your classmate will study how you phrase things, your sentence rhythm, your level of formality — and write drafts in <em>your</em> style for you to edit.
         </p>
       </div>
 

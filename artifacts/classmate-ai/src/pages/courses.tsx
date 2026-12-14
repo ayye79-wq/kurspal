@@ -353,7 +353,7 @@ export default function CoursesPage() {
 
           {/* Trust strip */}
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-6">
-            {["No fluff, just clarity", "Ready-to-use answers", "Sounds like you, not AI", "Learn first. Submit confidently."].map(item => (
+            {["No fluff, just clarity", "Ready-to-use answers", "Drafts in your style", "Learn first. Submit confidently."].map(item => (
               <span key={item} className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "hsl(220 12% 82%)" }}>
                 <span className="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0 text-[9px]" style={{ background: "hsl(256 90% 67% / 0.18)", color: "#9d80ff" }}>✔</span>
                 {item}
