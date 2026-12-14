@@ -17,6 +17,8 @@ export async function createTestDb() {
 // What the mocked OpenAI client does next: answer, or fail.
 export const ai = {
   fail: false,
+  // Answer to "does this prompt ask for the student's own story?"
+  ownStory: false,
   // Every message list sent to OpenAI, so tests can check what context a request got.
   calls: [] as { role: string; content: unknown }[][],
 };
@@ -33,6 +35,9 @@ export const fakeOpenAI = {
         ai.calls.push(params.messages);
         if (ai.fail) throw new Error("OpenAI is down");
         if (params.stream) return fakeStream();
+        if (String(params.messages[0].content).includes("Answer only YES or NO")) {
+          return { choices: [{ message: { content: ai.ownStory ? "YES" : "NO" } }], usage: { prompt_tokens: 80, completion_tokens: 1 } };
+        }
         return {
           choices: [{ message: { content: '{"questions":[]}' } }],
           usage: { prompt_tokens: 100, completion_tokens: 20 },

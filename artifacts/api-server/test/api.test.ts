@@ -32,6 +32,7 @@ async function chat(userId: string, courseId?: number) {
 
 beforeEach(() => {
   ai.fail = false;
+  ai.ownStory = false;
   ai.calls = [];
 });
 
@@ -208,6 +209,46 @@ describe("web purchases", () => {
     } finally {
       stripe.liveSubscriptionFor = null;
     }
+  });
+});
+
+describe("honest drafts", () => {
+  const draft = async (prompt: string, courseId?: number, user = newUser()) => {
+    const res = await request(app).post("/api/ai/draft").set(as(user)).send({ prompt, courseId });
+    expect(res.status).toBe(200);
+    return { text: res.text, rules: String(ai.calls.at(-1)!.at(-1)!.content) };
+  };
+
+  it("leaves blanks instead of inventing the student's story", async () => {
+    ai.ownStory = true;
+    const { text, rules } = await draft("Describe a time you worked in a team.");
+    expect(text).toContain("fill in the [blanks]");
+    expect(rules).toContain("must not tell one");
+  });
+
+  it("adds no note and allows no anecdotes for an ordinary question", async () => {
+    const { text, rules } = await draft("Should schools ban phones?");
+    expect(text).not.toContain("Note from Kurspal");
+    expect(rules).toContain("Don't describe anything you did");
+  });
+
+  it("says so when it hasn't seen the reading, unless the course has notes", async () => {
+    const without = await draft("Use one idea from this week's reading.");
+    expect(without.text).toContain("I haven't seen your reading");
+    expect(without.rules).toContain("You have not seen any class reading");
+
+    const student = newUser();
+    const course = await createCourse(student);
+    expect((await draft("Use one idea from this week's reading.", course.id, student)).text).toContain("I haven't seen your reading");
+    await db.insert(courseMaterialsTable).values({ courseId: course.id, title: "Week 5", materialType: "notes", content: "Echo chambers" });
+    const withNotes = await draft("Use one idea from this week's reading.", course.id, student);
+    expect(withNotes.text).not.toContain("I haven't seen");
+    expect(withNotes.rules).toContain("only for points that appear in the course context");
+  });
+
+  it("shows no note when the AI fails", async () => {
+    ai.fail = true;
+    expect((await draft("Use one idea from this week's reading.")).text).not.toContain("Note from Kurspal");
   });
 });
 

@@ -6,6 +6,7 @@ import { db, coursesTable, courseMaterialsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/clerkAuthMiddleware";
 import { requireAiQuota } from "../middlewares/aiQuotaMiddleware";
 import { markAiAnswered, type TokenUsage } from "../lib/aiUsage";
+import { prepareDraft, replyRules } from "../lib/draftRules";
 import {
   AnalyzePromptBody,
   GenerateDraftBody,
@@ -31,21 +32,6 @@ const router: IRouter = Router();
 // Scoped to /ai so routers mounted after this one (e.g. public Stripe routes) stay reachable.
 router.use("/ai", requireAuth, requireAiQuota);
 
-// Every draft is a starting point the student edits. The AI writes plainly and in the
-// student's style; it is never asked to hide that it helped (see Terms, Academic Integrity).
-// Placed last in the prompt, where the model follows it most reliably.
-function draftRules(hasMaterials: boolean): string {
-  return `\n\nRULES FOR THE DRAFT (these come before anything above):
-1. You don't know anything about the student's life. Never write a personal story, memory or observation as if it happened: no "I remember", "last semester", "I've noticed", "a friend of mine". Use "I" only for opinions, like "I think".
-2. If the prompt asks about the student's own experience, write the post around blanks they fill in, and build the explanation between the blanks. Example: "The team I have in mind is [name the team and what you were doing]. In the storming stage, people usually clash over how to work. For us, that was [what you disagreed about]."
-3. ${hasMaterials
-    ? "Only say a reading or the class covered something if it appears in the course context."
-    : "You have not seen the class readings. Explain the idea from general knowledge, and don't say what the reading or class said. Where the post needs the reading, write [add the reading's title and one point from it]."}
-4. Never make up quotes, statistics or sources.
-5. Use everyday words and mostly short sentences. Write "makes worse" not "exacerbates", "important" not "crucial", "help" not "foster". Skip filler such as "In conclusion" or "In today's society".
-This is a starting draft for the student to check and make their own.`;
-}
-
 function setupSSE(res: import("express").Response): void {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
@@ -54,7 +40,8 @@ function setupSSE(res: import("express").Response): void {
 
 async function streamCompletion(
   res: import("express").Response,
-  messages: { role: "system" | "user" | "assistant"; content: string }[]
+  messages: { role: "system" | "user" | "assistant"; content: string }[],
+  note = "",
 ): Promise<void> {
   // Stop paying for tokens once the student leaves the screen.
   const abort = new AbortController();
@@ -79,7 +66,9 @@ async function streamCompletion(
       if (chunk.usage) usage = chunk.usage;
       const content = chunk.choices[0]?.delta?.content;
       if (content) {
-        res.write(`data: ${JSON.stringify({ content })}\n\n`);
+        // The note waits for the first words, so it never appears above a failed answer.
+        res.write(`data: ${JSON.stringify({ content: note + content })}\n\n`);
+        note = "";
       }
     }
     markAiAnswered(res.req, res, model, usage);
@@ -91,6 +80,11 @@ async function streamCompletion(
   res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
   res.end();
 }
+
+const NOTES_HEADING = "\n\nReadings and notes the student added:";
+
+// A course name or syllabus alone doesn't tell the AI what a reading said.
+const hasNotes = (courseContext: string) => courseContext.includes(NOTES_HEADING);
 
 async function buildCourseContext(userId: string, courseId: number | null | undefined): Promise<string> {
   if (!courseId) return "";
@@ -116,6 +110,7 @@ async function buildCourseContext(userId: string, courseId: number | null | unde
   }
 
   const otherMaterials = materials.filter((m) => m.materialType !== "syllabus").slice(0, 3);
+  if (otherMaterials.length) context += NOTES_HEADING;
   for (const mat of otherMaterials) {
     context += `\n\n${mat.title} (${mat.materialType}):\n${mat.content.slice(0, 1500)}`;
   }
@@ -190,6 +185,8 @@ router.post("/ai/draft", async (req, res): Promise<void> => {
     ? `\n\nThis person's writing style: ${toneSummary}. Follow that style: similar vocabulary, sentence rhythm and level of formality.`
     : "\n\nUse a natural, conversational tone that suits a class discussion.";
 
+  const draft = await prepareDraft(prompt, hasNotes(courseContext), req.clerkUserId!);
+
   await streamCompletion(res, [
     {
       role: "system",
@@ -197,13 +194,14 @@ router.post("/ai/draft", async (req, res): Promise<void> => {
 
 When course materials are available, use specific concepts, readings or examples from class where they support the point.
 
-Write 150-250 words. Take a clear position.${toneInstruction}${directionLine}${courseContext}${draftRules(!!courseContext)}`,
+Write 150-250 words. Take a clear position.${toneInstruction}${directionLine}${courseContext}`,
     },
     {
       role: "user",
       content: `Write a discussion response for this prompt:\n\n${prompt}`,
     },
-  ]);
+    draft.rules,
+  ], draft.note);
 });
 
 router.post("/ai/refine", async (req, res): Promise<void> => {
@@ -272,12 +270,13 @@ Use this format:
 [Reply]
 
 **Option 2 — Push back or add nuance:**
-[Reply]${draftRules(!!courseContext)}`,
+[Reply]`,
     },
     {
       role: "user",
       content: `Discussion prompt: ${originalPrompt}\n\nClassmate's post:\n${classmatePost}\n\nHelp me reply to this.`,
     },
+    replyRules(hasNotes(courseContext)),
   ]);
 });
 
@@ -331,12 +330,16 @@ Speak like one: "oh yeah, I think that's about...", "honestly the key thing is..
 
 When asked about course content, draw on the specific materials you have. Name the readings, reference the syllabus sections, bring up actual concepts from class — the way a classmate who actually did the work would.
 
-Keep it conversational. Don't over-explain. Don't lecture. Don't bullet-point unless it genuinely helps.${modeInstructions}${weekLine}${courseContext}${mode === "discussion" ? draftRules(!!courseContext) : ""}`;
+Keep it conversational. Don't over-explain. Don't lecture. Don't bullet-point unless it genuinely helps.${modeInstructions}${weekLine}${courseContext}`;
+
+  const lastQuestion = messages.filter((m) => m.role === "user").at(-1)?.content ?? "";
+  const draft = mode === "discussion" ? await prepareDraft(lastQuestion, hasNotes(courseContext), req.clerkUserId!) : null;
 
   await streamCompletion(res, [
     { role: "system", content: systemPrompt },
     ...messages.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
-  ]);
+    ...(draft ? [draft.rules] : []),
+  ], draft?.note);
 });
 
 const ScanBody = z.object({

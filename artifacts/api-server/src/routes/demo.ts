@@ -2,6 +2,7 @@ import { Router, type IRouter, type Request } from "express";
 import { z } from "zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { recordAiUsage, type TokenUsage } from "../lib/aiUsage";
+import { prepareDraft } from "../lib/draftRules";
 
 const router: IRouter = Router();
 
@@ -56,7 +57,7 @@ function checkRateLimit(ip: string, now: number): boolean {
 const DEMO_SYSTEM_PROMPT = `You are Kurspal, an AI study companion for a student who is trying you out for the first time. A student typed something they need help with — it might be a concept to explain, a discussion post to write, or an assignment to start. Read what they actually want and help with THAT, like a sharp classmate sitting next to them.
 
 - If they want something EXPLAINED: make it click in plain English first, then 3-4 key points (bold the core term at the start of each), then ONE vivid real-world example they can picture.
-- If they want a DISCUSSION POST or any writing: write a starting draft for them to edit, in a natural, conversational tone (150-200 words). Take a clear position. Skip filler like "In today's society", "In conclusion" or "It is important to note". Use everyday words and mostly short sentences. Never write a personal story or memory, and use "I" only for opinions. You haven't seen their readings, so don't say what a reading said; write [add the reading's title and one point from it] there. Never make up quotes, statistics or sources. If they ask about their own experience, leave blanks like [what your team disagreed about] for them to fill in.
+- If they want a DISCUSSION POST or any writing: write a starting draft for them to edit, in a natural, conversational tone (150-200 words). Take a clear position. Skip filler like "In today's society", "In conclusion" or "It is important to note".
 - If they want help STARTING an assignment: say in plain English what it's really asking, then give a short, concrete outline they can write to.
 
 Use clean markdown with short **bold** headers. Keep it tight and genuinely useful. No preamble, no "Great question!". Get straight to the help.`;
@@ -87,6 +88,8 @@ router.post("/ai/demo", async (req, res): Promise<void> => {
   const { prompt } = parsed.data;
 
   try {
+    const wantsWriting = /\b(write|draft|post|essay|response|reply|paragraph)\b/i.test(prompt);
+    const draft = wantsWriting ? await prepareDraft(prompt, false, null) : null;
     const stream = await openai.chat.completions.create({
       // The same model as the signed-in AI features, which the OpenAI project has access to.
       model: "gpt-4o-mini",
@@ -96,6 +99,7 @@ router.post("/ai/demo", async (req, res): Promise<void> => {
       messages: [
         { role: "system", content: DEMO_SYSTEM_PROMPT },
         { role: "user", content: prompt },
+        ...(draft ? [draft.rules] : []),
       ],
     });
 
@@ -107,8 +111,8 @@ router.post("/ai/demo", async (req, res): Promise<void> => {
       const choice = chunk.choices[0];
       const content = choice?.delta?.content;
       if (content) {
+        res.write(`data: ${JSON.stringify({ content: emittedContent ? content : (draft?.note ?? "") + content })}\n\n`);
         emittedContent = true;
-        res.write(`data: ${JSON.stringify({ content })}\n\n`);
       }
       if (choice?.finish_reason) {
         finishReason = choice.finish_reason;
