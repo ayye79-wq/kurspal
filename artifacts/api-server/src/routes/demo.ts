@@ -88,11 +88,9 @@ router.post("/ai/demo", async (req, res): Promise<void> => {
 
   try {
     const stream = await openai.chat.completions.create({
-      model: "gpt-5-mini",
-      // gpt-5 is a reasoning model: reasoning tokens count against this budget,
-      // so keep effort low (fast, cheaper) and leave headroom for visible output.
-      max_completion_tokens: 2000,
-      reasoning_effort: "low",
+      // The same model as the signed-in AI features, which the OpenAI project has access to.
+      model: "gpt-4o-mini",
+      max_completion_tokens: 1000,
       stream: true,
       stream_options: { include_usage: true },
       messages: [
@@ -116,10 +114,8 @@ router.post("/ai/demo", async (req, res): Promise<void> => {
         finishReason = choice.finish_reason;
       }
     }
-    recordAiUsage({ userId: null, feature: "demo", model: "gpt-5-mini", usage });
-    // gpt-5 reasoning can rarely consume the whole token budget, ending with
-    // finish_reason "length" and no visible text. Surface that as an error so
-    // the demo UI can prompt a retry instead of showing an empty result.
+    recordAiUsage({ userId: null, feature: "demo", model: "gpt-4o-mini", usage });
+    // An empty answer is an error, so the demo can offer a retry.
     if (!emittedContent) {
       req.log.warn({ finishReason }, "demo stream produced no content");
       res.write(

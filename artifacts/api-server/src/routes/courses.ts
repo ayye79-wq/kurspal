@@ -9,6 +9,7 @@ import {
 } from "@workspace/api-zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { recordAiUsage } from "../lib/aiUsage";
+import { logger } from "../lib/logger";
 import { z } from "zod";
 import { requireAuth } from "../middlewares/clerkAuthMiddleware";
 
@@ -19,7 +20,7 @@ async function autoSummarizeMaterial(userId: string, title: string, content: str
   try {
     const excerpt = content.slice(0, 3000);
     const response = await openai.chat.completions.create({
-      model: "gpt-5-mini",
+      model: "gpt-4o-mini",
       messages: [
         {
           role: "system",
@@ -30,14 +31,12 @@ async function autoSummarizeMaterial(userId: string, title: string, content: str
           content: `Title: ${title}\n\nContent:\n${excerpt}`,
         },
       ],
-      // gpt-5 is a reasoning model: it rejects max_tokens, and reasoning tokens
-      // count against this budget, so leave headroom for the one-line summary.
-      max_completion_tokens: 1000,
-      reasoning_effort: "low",
+      max_completion_tokens: 100,
     });
-    recordAiUsage({ userId, feature: "material-summary", model: "gpt-5-mini", usage: response.usage });
+    recordAiUsage({ userId, feature: "material-summary", model: "gpt-4o-mini", usage: response.usage });
     return response.choices[0]?.message?.content?.trim() ?? null;
-  } catch {
+  } catch (err) {
+    logger.warn({ err }, "Material summary failed");
     return null;
   }
 }
