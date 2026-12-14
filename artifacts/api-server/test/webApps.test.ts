@@ -17,6 +17,9 @@ put("classmate-ai/dist/public/robots.txt", "User-agent: *");
 put("kurspal-app/dist/public/index.html", "phone app");
 for (const page of ["home", "privacy", "terms", "support", "delete-account", "404"]) put(`classmate-ai/dist/pages/${page}.html`, `page ${page}`);
 
+put("classmate-ai/dist/pages/blog.html", "blog list");
+put("classmate-ai/dist/pages/blog/my-post.html", "my post");
+
 const app = express();
 serveWebApps(app, root);
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -49,11 +52,18 @@ describe("website", () => {
     expect([phone.text, phone.headers["x-robots-tag"]]).toEqual(["phone app", "noindex"]);
   });
 
+  it("serves the blog", async () => {
+    expect((await request(app).get("/blog")).text).toBe("blog list");
+    expect((await request(app).get("/blog/")).text).toBe("blog list");
+    expect((await request(app).get("/blog/my-post")).text).toBe("my post");
+  });
+
   it("answers 404 for addresses that don't exist", async () => {
-    for (const url of ["/nope", "/courses/1/extra", "/constructor", "/blog"]) {
+    for (const url of ["/nope", "/courses/1/extra", "/constructor", "/blog/nope", "/blog/my-post/x"]) {
       const res = await request(app).get(url);
       expect([url, res.status, res.text]).toEqual([url, 404, "page 404"]);
     }
+    expect((await request(app).get("/blog/..%2fhome")).status).toBe(404);
     const script = await request(app).get("/assets/old.js");
     expect([script.status, script.text]).toEqual([404, "Not found"]);
     expect((await request(app).get("/api/nope")).text).not.toContain("page");

@@ -41,6 +41,10 @@ export function serveWebApps(app: Express, repoRoot = process.cwd()): void {
   app.get("/{*splat}", (req, res, next) => {
     if (/^\/api(?:\/|$)/.test(req.path)) return next();
     const url = req.path.replace(/(?!^)\/+$/, "");
+    // Blog posts are found by their file; the pattern keeps other paths out.
+    const blogPage = /^\/blog(?:\/[a-z0-9-]+)?$/.test(url) ? path.join(pages, `${url}.html`) : null;
+    if (blogPage && fs.existsSync(blogPage)) return res.sendFile(blogPage);
+
     const page = Object.hasOwn(PUBLIC_PAGES, url) ? path.join(pages, PUBLIC_PAGES[url]) : null;
     if (page) {
       res.vary("Cookie");

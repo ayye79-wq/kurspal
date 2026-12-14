@@ -391,6 +391,7 @@ export function LandingContent({ signUp, signIn }: { signUp: () => void; signIn:
         <footer className="pt-6 pb-4 border-t flex flex-col sm:flex-row items-center justify-between gap-3 text-xs" style={{ borderColor: "hsl(225 12% 16%)", color: "hsl(220 10% 50%)" }}>
           <span>© 2026 Kurspal · your AI classmate for college</span>
           <div className="flex items-center gap-4">
+            <a href={`${basePath}/blog`} className="hover:text-foreground transition-colors">Blog</a>
             <a href={`${basePath}/privacy`} className="hover:text-foreground transition-colors">Privacy</a>
             <a href={`${basePath}/terms`} className="hover:text-foreground transition-colors">Terms</a>
             <a href={`${basePath}/support`} className="hover:text-foreground transition-colors">Support</a>

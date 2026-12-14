@@ -7,6 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import react from "@vitejs/plugin-react";
 import { build } from "vite";
+import { addToSitemap, loadPosts, writeBlog } from "./blog.mjs";
 
 const SITE = "https://kurspal.com";
 const root = path.resolve(import.meta.dirname, "..");
@@ -63,4 +64,9 @@ for (const page of pages) {
   writeFileSync(path.join(pagesDir, page.file), html);
 }
 rmSync(ssrDir, { recursive: true, force: true });
-console.log(`Saved ${pages.length} pages in dist/pages`);
+
+const posts = loadPosts();
+writeBlog(pagesDir, posts);
+const sitemap = path.join(root, "dist/public/sitemap.xml");
+writeFileSync(sitemap, addToSitemap(readFileSync(path.join(root, "public/sitemap.xml"), "utf8"), posts));
+console.log(`Saved ${pages.length} pages and ${posts.length} blog posts in dist/pages`);
