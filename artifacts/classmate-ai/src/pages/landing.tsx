@@ -122,11 +122,11 @@ export function LandingContent({ signUp, signIn }: { signUp: () => void; signIn:
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60" style={{ background: "#7c5cfc" }} />
                 <span className="relative inline-flex rounded-full h-1.5 w-1.5" style={{ background: "#7c5cfc" }} />
               </span>
-              What's stressing you out today?
+              AI study app for college students
             </div>
 
             <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-white leading-tight tracking-tight mb-5">
-              The AI study companion<br />
+              The AI study companion{" "}<br />
               <span style={{ background: "linear-gradient(135deg, #7c5cfc 0%, #4f8ef7 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
                 that knows your course
               </span>
