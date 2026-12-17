@@ -37,6 +37,8 @@ export function serveWebApps(app: Express, repoRoot = process.cwd()): void {
   }
 
   if (!fs.existsSync(path.join(site, "index.html"))) return;
+  // Otherwise the file itself would be a second copy of the homepage in search results.
+  app.get("/index.html", (_req, res) => res.redirect(301, "/"));
   app.use(express.static(site, { index: false, maxAge: "1h" }));
   app.get("/{*splat}", (req, res, next) => {
     if (/^\/api(?:\/|$)/.test(req.path)) return next();

@@ -34,6 +34,11 @@ describe("website", () => {
     expect((await request(app).get("/robots.txt")).text).toContain("User-agent");
   });
 
+  it("sends /index.html to the homepage instead of serving a copy", async () => {
+    const res = await request(app).get("/index.html");
+    expect([res.status, res.headers.location]).toEqual([301, "/"]);
+  });
+
   it("sends signed-in students the app instead of the homepage", async () => {
     const home = (cookie: string) => request(app).get("/").set("Cookie", cookie).then((r) => r.text);
     expect(await home("a=1; __client_uat=1765000000")).toBe("app shell");
