@@ -434,7 +434,9 @@ router.post("/ai/quiz", async (req, res): Promise<void> => {
   try {
     const completion = await openai.chat.completions.create({
       ...AI_TEXT,
-      max_completion_tokens: 1500,
+      max_completion_tokens: 3000,
+      // Guarantees readable JSON; without it a quiz fails now and then.
+      response_format: { type: "json_object" },
       stream: false,
       messages: [
         {
