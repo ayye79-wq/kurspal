@@ -8,6 +8,7 @@ import {
   AddCourseMaterialBody,
 } from "@workspace/api-zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
+import { AI_TEXT } from "../lib/aiModels";
 import { recordAiUsage } from "../lib/aiUsage";
 import { logger } from "../lib/logger";
 import { z } from "zod";
@@ -20,7 +21,7 @@ async function autoSummarizeMaterial(userId: string, title: string, content: str
   try {
     const excerpt = content.slice(0, 3000);
     const response = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      ...AI_TEXT,
       messages: [
         {
           role: "system",
@@ -33,7 +34,7 @@ async function autoSummarizeMaterial(userId: string, title: string, content: str
       ],
       max_completion_tokens: 100,
     });
-    recordAiUsage({ userId, feature: "material-summary", model: "gpt-4o-mini", usage: response.usage });
+    recordAiUsage({ userId, feature: "material-summary", model: AI_TEXT.model, usage: response.usage });
     return response.choices[0]?.message?.content?.trim() ?? null;
   } catch (err) {
     logger.warn({ err }, "Material summary failed");

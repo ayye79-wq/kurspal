@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { db, toneProfilesTable } from "@workspace/db";
 import { SaveToneProfileBody } from "@workspace/api-zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
+import { AI_TEXT } from "../lib/aiModels";
 import { requireAuth } from "../middlewares/clerkAuthMiddleware";
 import { recordAiUsage } from "../lib/aiUsage";
 
@@ -36,7 +37,7 @@ router.post("/tone-profile", requireAuth, async (req, res): Promise<void> => {
   let toneSummary: string | null = null;
   try {
     const summaryResponse = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      ...AI_TEXT,
       max_completion_tokens: 300,
       messages: [
         {
@@ -50,7 +51,7 @@ router.post("/tone-profile", requireAuth, async (req, res): Promise<void> => {
         },
       ],
     });
-    recordAiUsage({ userId, feature: "tone-profile", model: "gpt-4o-mini", usage: summaryResponse.usage });
+    recordAiUsage({ userId, feature: "tone-profile", model: AI_TEXT.model, usage: summaryResponse.usage });
     toneSummary = summaryResponse.choices[0]?.message?.content ?? null;
   } catch (err) {
     req.log.warn({ err }, "Failed to generate tone summary");

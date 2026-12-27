@@ -1,4 +1,5 @@
 import { openai } from "@workspace/integrations-openai-ai-server";
+import { AI_TEXT } from "./aiModels";
 import { recordAiUsage } from "./aiUsage";
 import { logger } from "./logger";
 
@@ -8,8 +9,6 @@ import { logger } from "./logger";
 // writes, so that is decided first and it only gets the rules for this prompt.
 
 type Message = { role: "system"; content: string };
-
-const MODEL = "gpt-4o-mini";
 
 const PLAIN = `- Never make up quotes, statistics or sources.
 - Use everyday words and short sentences: "makes worse" not "exacerbates", "important" not "crucial", "different views" not "diverse perspectives".`;
@@ -31,9 +30,9 @@ const reading = (hasMaterials: boolean) =>
 async function asksForOwnStory(prompt: string, userId: string | null): Promise<boolean> {
   try {
     const res = await openai.chat.completions.create({
-      model: MODEL,
-      max_completion_tokens: 3,
-      temperature: 0,
+      ...AI_TEXT,
+      // Room for one word, plus the few hidden tokens some models add.
+      max_completion_tokens: 200,
       messages: [
         {
           role: "system",
@@ -42,7 +41,7 @@ async function asksForOwnStory(prompt: string, userId: string | null): Promise<b
         { role: "user", content: prompt.slice(0, 3000) },
       ],
     });
-    recordAiUsage({ userId, feature: "draft-check", model: MODEL, usage: res.usage });
+    recordAiUsage({ userId, feature: "draft-check", model: AI_TEXT.model, usage: res.usage });
     return /^\W*yes/i.test(res.choices[0]?.message?.content ?? "");
   } catch (err) {
     logger.warn({ err }, "Draft check failed");

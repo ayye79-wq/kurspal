@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request } from "express";
 import { z } from "zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
+import { AI_TEXT } from "../lib/aiModels";
 import { recordAiUsage, type TokenUsage } from "../lib/aiUsage";
 import { prepareDraft } from "../lib/draftRules";
 
@@ -92,7 +93,7 @@ router.post("/ai/demo", async (req, res): Promise<void> => {
     const draft = wantsWriting ? await prepareDraft(prompt, false, null) : null;
     const stream = await openai.chat.completions.create({
       // The same model as the signed-in AI features, which the OpenAI project has access to.
-      model: "gpt-4o-mini",
+      ...AI_TEXT,
       max_completion_tokens: 1000,
       stream: true,
       stream_options: { include_usage: true },
@@ -118,7 +119,7 @@ router.post("/ai/demo", async (req, res): Promise<void> => {
         finishReason = choice.finish_reason;
       }
     }
-    recordAiUsage({ userId: null, feature: "demo", model: "gpt-4o-mini", usage });
+    recordAiUsage({ userId: null, feature: "demo", model: AI_TEXT.model, usage });
     // An empty answer is an error, so the demo can offer a retry.
     if (!emittedContent) {
       req.log.warn({ finishReason }, "demo stream produced no content");

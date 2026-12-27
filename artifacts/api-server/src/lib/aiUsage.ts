@@ -6,9 +6,9 @@ import { track } from "./analytics";
 // US dollars per million tokens [input, output]. Estimates for budgeting, not billing;
 // update when OpenAI changes prices or a feature switches model.
 const PRICE_PER_MILLION: Record<string, [number, number]> = {
-  "gpt-4o-mini": [0.15, 0.6],
-  "gpt-4o": [2.5, 10],
-  "gpt-5-mini": [0.25, 2],
+  "gpt-6-luna": [0.1, 0.5],
+  "gpt-6.1-terra": [1, 5],
+  "gpt-6.2-sol": [2, 10],
 };
 
 export type TokenUsage = { prompt_tokens?: number; completion_tokens?: number } | null | undefined;

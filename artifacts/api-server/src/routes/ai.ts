@@ -5,6 +5,7 @@ import { openai } from "@workspace/integrations-openai-ai-server";
 import { db, coursesTable, courseMaterialsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/clerkAuthMiddleware";
 import { requireAiQuota } from "../middlewares/aiQuotaMiddleware";
+import { AI_TEXT, AI_VISION } from "../lib/aiModels";
 import { markAiAnswered, type TokenUsage } from "../lib/aiUsage";
 import { prepareDraft, replyRules } from "../lib/draftRules";
 import {
@@ -47,11 +48,10 @@ async function streamCompletion(
   const abort = new AbortController();
   res.on("close", () => abort.abort());
 
-  const model = "gpt-4o-mini";
   try {
     const stream = await openai.chat.completions.create(
       {
-        model,
+        ...AI_TEXT,
         max_completion_tokens: 2048,
         messages,
         stream: true,
@@ -71,7 +71,7 @@ async function streamCompletion(
         note = "";
       }
     }
-    markAiAnswered(res.req, res, model, usage);
+    markAiAnswered(res.req, res, AI_TEXT.model, usage);
   } catch (err) {
     if (abort.signal.aborted) return;
     res.req.log.error({ err }, "AI stream failed");
@@ -356,10 +356,9 @@ router.post("/ai/scan", async (req, res): Promise<void> => {
 
   const { imageBase64, mimeType } = parsed.data;
 
-  const model = "gpt-4o";
   try {
     const response = await openai.chat.completions.create({
-      model,
+      ...AI_VISION,
       max_completion_tokens: 2048,
       stream: false,
       messages: [
@@ -380,7 +379,7 @@ router.post("/ai/scan", async (req, res): Promise<void> => {
     });
 
     const text = response.choices[0]?.message?.content ?? "";
-    markAiAnswered(req, res, model, response.usage);
+    markAiAnswered(req, res, AI_VISION.model, response.usage);
     res.json({ text });
   } catch (err) {
     req.log.error(err, "scan failed");
@@ -432,10 +431,9 @@ router.post("/ai/quiz", async (req, res): Promise<void> => {
   const { content, courseId } = parsed.data;
   const courseContext = await buildCourseContext(req.clerkUserId!, courseId);
 
-  const model = "gpt-4o-mini";
   try {
     const completion = await openai.chat.completions.create({
-      model,
+      ...AI_TEXT,
       max_completion_tokens: 1500,
       stream: false,
       messages: [
@@ -463,7 +461,7 @@ Rules:
     const raw = completion.choices[0]?.message?.content?.trim() ?? "";
     const jsonStr = raw.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "");
     const data = JSON.parse(jsonStr);
-    markAiAnswered(req, res, model, completion.usage);
+    markAiAnswered(req, res, AI_TEXT.model, completion.usage);
     res.json(data);
   } catch {
     res.status(500).json({ error: "Quiz generation failed" });
