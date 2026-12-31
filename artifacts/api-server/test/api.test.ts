@@ -334,3 +334,77 @@ describe("request size", () => {
     expect(res.status).toBe(200);
   });
 });
+
+// The smallest PDF that works: one page, with `text` on it (or nothing).
+function makePdf(text: string): Buffer {
+  const stream = text ? `BT /F1 18 Tf 72 700 Td (${text}) Tj ET` : "";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((body, i) => {
+    const at = pdf.length;
+    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return at;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 6\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+  pdf += `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(pdf, "latin1");
+}
+
+describe("document upload", () => {
+  const uploadFile = (userId: string, courseId: number, file: Buffer, filename: string, contentType: string) =>
+    request(app)
+      .post(`/api/courses/${courseId}/materials/upload`)
+      .set(as(userId))
+      .field("title", "Week 1")
+      .field("materialType", "pdf")
+      .attach("file", file, { filename, contentType });
+
+  it("reads a PDF, also when only the file name says it is one", async () => {
+    const alice = newUser();
+    const course = await createCourse(alice);
+    const res = await uploadFile(alice, course.id, makePdf("Mitosis has four phases."), "week1.pdf", "application/pdf");
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ content: "Mitosis has four phases.", fileName: "week1.pdf" });
+    const upper = await uploadFile(alice, course.id, makePdf("Meiosis"), "WEEK2.PDF", "application/octet-stream");
+    expect(upper.body.content).toBe("Meiosis");
+  });
+
+  it("lists the document once when the phone app saves the returned text too", async () => {
+    const alice = newUser();
+    const course = await createCourse(alice);
+    const uploaded = await uploadFile(alice, course.id, makePdf("Mitosis"), "week1.pdf", "application/pdf");
+    const saveAgain = () => request(app).post(`/api/courses/${course.id}/materials`).set(as(alice))
+      .send({ title: "Week 1", materialType: "pdf", content: uploaded.body.content });
+    expect((await saveAgain()).body.id).toBe(uploaded.body.id);
+    const list = await request(app).get(`/api/courses/${course.id}/materials`).set(as(alice));
+    expect(list.body).toHaveLength(1);
+  });
+
+  it("reads text files and drops characters the database refuses", async () => {
+    const alice = newUser();
+    const course = await createCourse(alice);
+    const res = await uploadFile(alice, course.id, Buffer.from("Cell\u0000s divide\n"), "notes.txt", "text/plain");
+    expect(res.status).toBe(201);
+    expect(res.body.content).toBe("Cells divide");
+  });
+
+  it("says why when a file can't be used", async () => {
+    const alice = newUser();
+    const course = await createCourse(alice);
+    const scanned = await uploadFile(alice, course.id, makePdf(""), "scan.pdf", "application/pdf");
+    expect(scanned.status).toBe(422);
+    expect(scanned.body.error).toContain("only pictures of pages");
+    const broken = await uploadFile(alice, course.id, Buffer.from("not a pdf"), "bad.pdf", "application/pdf");
+    expect(broken.status).toBe(422);
+    const huge = await uploadFile(alice, course.id, Buffer.alloc(10 * 1024 * 1024 + 1), "huge.pdf", "application/pdf");
+    expect(huge.status).toBe(413);
+    expect(huge.body.error).toContain("10 MB");
+  });
+});

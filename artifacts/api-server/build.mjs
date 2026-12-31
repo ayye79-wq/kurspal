@@ -72,6 +72,8 @@ async function buildAll() {
       "@sentry/*",
       // Reads its migrations folder from disk at startup, so it must load from node_modules.
       "stripe-replit-sync",
+      // Loads its worker and a native canvas from its own folder.
+      "pdf-parse",
       "@tree-sitter/*",
       "aws-sdk",
       "classic-level",

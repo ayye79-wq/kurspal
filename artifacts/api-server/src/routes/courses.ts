@@ -1,5 +1,5 @@
-import { Router, type IRouter, type Request, type Response } from "express";
-import { eq, desc, and, count } from "drizzle-orm";
+import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
+import { eq, desc, and, count, gt, isNotNull } from "drizzle-orm";
 import multer from "multer";
 import { db, coursesTable, courseMaterialsTable, assignmentsTable } from "@workspace/db";
 import {
@@ -11,11 +11,40 @@ import { openai } from "@workspace/integrations-openai-ai-server";
 import { AI_TEXT } from "../lib/aiModels";
 import { recordAiUsage } from "../lib/aiUsage";
 import { logger } from "../lib/logger";
+import { cleanText, readPdf, UnreadableDocument } from "../lib/readDocument";
 import { z } from "zod";
 import { requireAuth } from "../middlewares/clerkAuthMiddleware";
 
 const router: IRouter = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+// Answers a refused file as JSON, which the apps show to the student.
+function receiveFile(req: Request, res: Response, next: NextFunction): void {
+  upload.single("file")(req, res, (err: unknown) => {
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      res.status(413).json({ error: "This file is too big. The limit is 10 MB." });
+      return;
+    }
+    next(err);
+  });
+}
+
+// The phone app (up to 1.0.3) uploads a file and then saves the returned text as well.
+// This finds the copy the upload already saved, so the document isn't listed twice.
+async function findJustUploaded(courseId: number, title: string, content: string) {
+  const [material] = await db
+    .select()
+    .from(courseMaterialsTable)
+    .where(and(
+      eq(courseMaterialsTable.courseId, courseId),
+      eq(courseMaterialsTable.title, title),
+      eq(courseMaterialsTable.content, content),
+      isNotNull(courseMaterialsTable.fileName),
+      gt(courseMaterialsTable.createdAt, new Date(Date.now() - 10 * 60 * 1000)),
+    ))
+    .limit(1);
+  return material;
+}
 
 async function autoSummarizeMaterial(userId: string, title: string, content: string): Promise<string | null> {
   try {
@@ -214,6 +243,11 @@ router.post("/courses/:id/materials", requireAuth, async (req: Request, res: Res
     res.status(404).json({ error: "Course not found" });
     return;
   }
+  const uploaded = await findJustUploaded(params.data.id, parsed.data.title, parsed.data.content);
+  if (uploaded) {
+    res.status(201).json(uploaded);
+    return;
+  }
   const summary = await autoSummarizeMaterial(userId, parsed.data.title, parsed.data.content);
   const [material] = await db
     .insert(courseMaterialsTable)
@@ -222,7 +256,7 @@ router.post("/courses/:id/materials", requireAuth, async (req: Request, res: Res
   res.status(201).json(material);
 });
 
-router.post("/courses/:id/materials/upload", requireAuth, upload.single("file"), async (req: Request, res: Response): Promise<void> => {
+router.post("/courses/:id/materials/upload", requireAuth, receiveFile, async (req: Request, res: Response): Promise<void> => {
   const userId = req.clerkUserId!;
   const params = IdParam.safeParse(req.params);
   if (!params.success) {
@@ -253,26 +287,28 @@ router.post("/courses/:id/materials/upload", requireAuth, upload.single("file"),
   const fileName = req.file.originalname;
   const mimeType = req.file.mimetype;
 
-  if (mimeType === "application/pdf" || fileName.endsWith(".pdf")) {
+  const isPdf = mimeType === "application/pdf" || /\.pdf$/i.test(fileName);
+  if (isPdf) {
     try {
-      const pdfParseModule = await import("pdf-parse");
-      const pdfParse = (pdfParseModule as unknown as { default: (buf: Buffer) => Promise<{ text: string }> }).default ?? pdfParseModule;
-      const parsed = await pdfParse(req.file.buffer);
-      content = parsed.text.trim();
+      content = await readPdf(req.file.buffer);
     } catch (err) {
       req.log.warn({ err }, "PDF parse failed");
-      res.status(422).json({ error: "Could not extract text from PDF" });
+      res.status(422).json({ error: err instanceof UnreadableDocument ? err.message : "Could not extract text from PDF" });
       return;
     }
   } else if (/\.(txt|md|markdown)$/i.test(fileName) || mimeType.startsWith("text/")) {
-    content = req.file.buffer.toString("utf-8");
+    content = cleanText(req.file.buffer.toString("utf-8"));
   } else {
     res.status(415).json({ error: "Only PDF, .txt and .md files are supported" });
     return;
   }
 
   if (!content) {
-    res.status(422).json({ error: "No text content could be extracted from the file" });
+    res.status(422).json({
+      error: isPdf
+        ? "This PDF has no text in it, only pictures of pages. Take a photo of the pages with Scan instead."
+        : "No text content could be extracted from the file",
+    });
     return;
   }
 

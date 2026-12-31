@@ -4,6 +4,12 @@ import { drizzle } from "drizzle-orm/pglite";
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api";
 import * as schema from "@workspace/db/schema";
 
+// drizzle-kit, which only the tests load, adds an enumerable helper to every array.
+// The PDF reader refuses to start with one there, so hide it.
+for (const key of Object.keys(Array.prototype)) {
+  Object.defineProperty(Array.prototype, key, { enumerable: false });
+}
+
 // Stands in for @workspace/db: the real schema in an in-memory Postgres (PGlite),
 // so tests need no database server or DATABASE_URL.
 export async function createTestDb() {
