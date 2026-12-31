@@ -142,7 +142,7 @@ export function ExplainOutput({ content, onAction, onStudyGuide, onQuiz, isActin
         <div className="text-base leading-[1.6] text-foreground/90 whitespace-pre-wrap">
           {content}
         </div>
-        <p className="text-xs text-muted-foreground/50 flex items-center gap-1.5">
+        <p className="text-xs text-muted-foreground flex items-center gap-1.5">
           <span className="inline-block w-1 h-1 rounded-full bg-muted-foreground/30 shrink-0" />
           AI-generated · verify with your course materials
         </p>
@@ -155,8 +155,8 @@ export function ExplainOutput({ content, onAction, onStudyGuide, onQuiz, isActin
 
       {/* ── Header ── */}
       <div className="flex items-center justify-between px-7 pt-6 pb-5 border-b border-border/20">
-        <p className="text-sm text-muted-foreground/70">Here's the simple version</p>
-        <span className="flex items-center gap-1 text-xs font-medium text-primary shrink-0 ml-3">
+        <p className="text-sm text-muted-foreground">Here's the simple version</p>
+        <span className="flex items-center gap-1 text-xs font-medium text-primary-soft shrink-0 ml-3">
           <Clock className="w-3 h-3" />
           ⚡ {secs}s
         </span>
@@ -189,7 +189,7 @@ export function ExplainOutput({ content, onAction, onStudyGuide, onQuiz, isActin
               <div className="text-[15px] leading-[1.6] text-foreground/75 italic">
                 {renderBody(sayItLike.body)}
               </div>
-              <span className="flex items-center gap-1 text-[11px] font-semibold text-primary mt-2.5">
+              <span className="flex items-center gap-1 text-[11px] font-semibold text-primary-soft mt-2.5">
                 <CheckCircle2 className="w-3 h-3" />
                 Ready to use in your answer
               </span>
@@ -200,7 +200,7 @@ export function ExplainOutput({ content, onAction, onStudyGuide, onQuiz, isActin
         {/* ── Remember this ── */}
         {oneThing && (
           <div className="py-5 border-b border-border/20">
-            <p className="text-[15px] font-semibold text-primary mb-1.5">Remember this</p>
+            <p className="text-[15px] font-semibold text-primary-soft mb-1.5">Remember this</p>
             <div className="text-[15px] leading-[1.6] text-foreground/80 font-medium">
               {renderBody(oneThing.body)}
             </div>
@@ -208,7 +208,7 @@ export function ExplainOutput({ content, onAction, onStudyGuide, onQuiz, isActin
         )}
 
         {/* ── Disclaimer ── */}
-        <p className="text-xs text-muted-foreground/40 flex items-center gap-1.5 pt-4">
+        <p className="text-xs text-muted-foreground flex items-center gap-1.5 pt-4">
           <span className="inline-block w-1 h-1 rounded-full bg-muted-foreground/30 shrink-0" />
           AI-generated · verify with your course materials
         </p>

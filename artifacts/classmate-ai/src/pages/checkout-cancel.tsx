@@ -19,7 +19,7 @@ export default function CheckoutCancel() {
       <p className="text-muted-foreground text-sm max-w-xs">
         You cancelled checkout. You can unlock Premium whenever you're ready.
       </p>
-      <p className="text-xs text-muted-foreground/60 mt-4">Redirecting you back…</p>
+      <p className="text-xs text-muted-foreground mt-4">Redirecting you back…</p>
     </div>
   );
 }

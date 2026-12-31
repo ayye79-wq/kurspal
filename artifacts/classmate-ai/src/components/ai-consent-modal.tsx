@@ -71,13 +71,13 @@ export function AiConsentModal({ open, onAccept }: AiConsentModalProps) {
         {/* Header */}
         <div
           className="px-6 pt-7 pb-5 text-white"
-          style={{ background: "linear-gradient(135deg, hsl(256 90% 25%) 0%, hsl(225 20% 14%) 100%)" }}
+          style={{ background: "linear-gradient(135deg, hsl(256 90% 25%) 0%, hsl(258 18% 22%) 100%)" }}
         >
           <div
             className="w-11 h-11 rounded-2xl flex items-center justify-center mb-4"
             style={{ background: "hsl(256 90% 67% / 0.15)", border: "1px solid hsl(256 90% 67% / 0.25)" }}
           >
-            <Brain className="w-5 h-5 text-primary" />
+            <Brain className="w-5 h-5 text-primary-soft" />
           </div>
           <h2 className="text-base font-bold mb-1">Kurspal uses AI to help you study</h2>
           <p className="text-sm leading-relaxed" style={{ color: "hsl(256 90% 90% / 0.7)" }}>
@@ -130,7 +130,7 @@ export function AiConsentModal({ open, onAccept }: AiConsentModalProps) {
           >
             I understand — let's study
           </button>
-          <p className="text-[10px] text-muted-foreground/60 text-center mt-2 leading-relaxed">
+          <p className="text-[10px] text-muted-foreground text-center mt-2 leading-relaxed">
             By continuing you agree to Kurspal's Terms of Service and Privacy Policy.
           </p>
         </div>

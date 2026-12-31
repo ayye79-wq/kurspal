@@ -23,6 +23,7 @@ import {
   AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { format } from "date-fns";
+import { textColor } from "@/lib/utils";
 
 type HeroMode = "explain" | "discussion" | "assignment";
 
@@ -199,7 +200,7 @@ export default function CoursesPage() {
         </DialogHeader>
         <div className="px-6 py-5 space-y-4">
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold uppercase tracking-wide" style={{ color: "hsl(220 10% 70%)" }}>
+            <Label className="text-xs font-semibold uppercase tracking-wide" style={{ color: "hsl(220 14% 79%)" }}>
               Course Name <span style={{ color: "#f87171" }}>*</span>
             </Label>
             <Input
@@ -208,25 +209,25 @@ export default function CoursesPage() {
               onChange={e => setNewCourse({ ...newCourse, name: e.target.value })}
               onKeyDown={e => e.key === "Enter" && newCourse.name && handleCreate()}
               autoFocus
-              style={{ background: "hsl(225 16% 10%)", borderColor: "hsl(225 12% 22%)" }}
+              style={{ background: "hsl(258 16% 18%)", borderColor: "hsl(258 12% 32%)" }}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold uppercase tracking-wide" style={{ color: "hsl(220 10% 70%)" }}>Instructor <span className="font-normal normal-case tracking-normal" style={{ color: "hsl(220 10% 58%)" }}>(optional)</span></Label>
-              <Input placeholder="Dr. Smith" value={newCourse.instructor} onChange={e => setNewCourse({ ...newCourse, instructor: e.target.value })} style={{ background: "hsl(225 16% 10%)", borderColor: "hsl(225 12% 22%)" }} />
+              <Label className="text-xs font-semibold uppercase tracking-wide" style={{ color: "hsl(220 14% 79%)" }}>Instructor <span className="font-normal normal-case tracking-normal" style={{ color: "hsl(220 14% 76%)" }}>(optional)</span></Label>
+              <Input placeholder="Dr. Smith" value={newCourse.instructor} onChange={e => setNewCourse({ ...newCourse, instructor: e.target.value })} style={{ background: "hsl(258 16% 18%)", borderColor: "hsl(258 12% 32%)" }} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold uppercase tracking-wide" style={{ color: "hsl(220 10% 70%)" }}>Term <span className="font-normal normal-case tracking-normal" style={{ color: "hsl(220 10% 58%)" }}>(optional)</span></Label>
-              <Input placeholder="Fall 2026" value={newCourse.term} onChange={e => setNewCourse({ ...newCourse, term: e.target.value })} style={{ background: "hsl(225 16% 10%)", borderColor: "hsl(225 12% 22%)" }} />
+              <Label className="text-xs font-semibold uppercase tracking-wide" style={{ color: "hsl(220 14% 79%)" }}>Term <span className="font-normal normal-case tracking-normal" style={{ color: "hsl(220 14% 76%)" }}>(optional)</span></Label>
+              <Input placeholder="Fall 2026" value={newCourse.term} onChange={e => setNewCourse({ ...newCourse, term: e.target.value })} style={{ background: "hsl(258 16% 18%)", borderColor: "hsl(258 12% 32%)" }} />
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs font-semibold uppercase tracking-wide" style={{ color: "hsl(220 10% 70%)" }}>Description <span className="font-normal normal-case tracking-normal" style={{ color: "hsl(220 10% 58%)" }}>(optional)</span></Label>
-            <Textarea placeholder="A quick note about what this course covers…" value={newCourse.description} onChange={e => setNewCourse({ ...newCourse, description: e.target.value })} className="resize-none h-20" style={{ background: "hsl(225 16% 10%)", borderColor: "hsl(225 12% 22%)" }} />
+            <Label className="text-xs font-semibold uppercase tracking-wide" style={{ color: "hsl(220 14% 79%)" }}>Description <span className="font-normal normal-case tracking-normal" style={{ color: "hsl(220 14% 76%)" }}>(optional)</span></Label>
+            <Textarea placeholder="A quick note about what this course covers…" value={newCourse.description} onChange={e => setNewCourse({ ...newCourse, description: e.target.value })} className="resize-none h-20" style={{ background: "hsl(258 16% 18%)", borderColor: "hsl(258 12% 32%)" }} />
           </div>
           <div className="space-y-2">
-            <Label className="text-xs font-semibold uppercase tracking-wide" style={{ color: "hsl(220 10% 70%)" }}>Course color</Label>
+            <Label className="text-xs font-semibold uppercase tracking-wide" style={{ color: "hsl(220 14% 79%)" }}>Course color</Label>
             <div className="flex flex-wrap gap-2.5">
               {COLORS.map(color => (
                 <button key={color} type="button" aria-label={color}
@@ -235,7 +236,7 @@ export default function CoursesPage() {
                   style={{
                     backgroundColor: color,
                     boxShadow: newCourse.color === color
-                      ? `0 0 0 2px hsl(225 16% 13%), 0 0 0 4px ${color}, 0 0 12px ${color}60`
+                      ? `0 0 0 2px hsl(258 16% 21%), 0 0 0 4px ${color}, 0 0 12px ${color}60`
                       : "none",
                     transform: newCourse.color === color ? "scale(1.15)" : undefined,
                   }}
@@ -248,9 +249,9 @@ export default function CoursesPage() {
           <button
             onClick={() => setIsCreateOpen(false)}
             className="px-4 py-2 rounded-xl text-sm font-medium transition-colors"
-            style={{ background: "hsl(225 14% 18%)", border: "1px solid hsl(225 12% 24%)", color: "hsl(220 10% 72%)" }}
+            style={{ background: "hsl(258 14% 28%)", border: "1px solid hsl(258 12% 34%)", color: "hsl(220 14% 80%)" }}
             onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 20% 88%)"; }}
-            onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 10% 72%)"; }}
+            onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 14% 80%)"; }}
           >
             Cancel
           </button>
@@ -274,8 +275,8 @@ export default function CoursesPage() {
       <div
         className="relative rounded-2xl px-7 py-7"
         style={{
-          background: "linear-gradient(135deg, hsl(225 20% 13%) 0%, hsl(248 22% 16%) 100%)",
-          border: "1px solid hsl(225 12% 22%)",
+          background: "linear-gradient(135deg, hsl(258 18% 21%) 0%, hsl(258 18% 24%) 100%)",
+          border: "1px solid hsl(258 12% 32%)",
           boxShadow: "0 1px 0 0 hsl(256 90% 67% / 0.10) inset, 0 8px 32px rgba(0,0,0,0.3)",
         }}
       >
@@ -292,7 +293,7 @@ export default function CoursesPage() {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60" style={{ background: "#7c5cfc" }} />
               <span className="relative inline-flex rounded-full h-2 w-2" style={{ background: "#7c5cfc" }} />
             </span>
-            <span className="text-xs font-semibold tracking-wide" style={{ color: "#7c5cfc" }}>Your AI classmate is ready</span>
+            <span className="text-xs font-semibold tracking-wide" style={{ color: textColor("#7c5cfc") }}>Your AI classmate is ready</span>
           </div>
 
           <h1 className="text-[1.65rem] font-bold text-white mb-2 leading-snug tracking-tight">
@@ -334,9 +335,9 @@ export default function CoursesPage() {
                 {pickerMode === a.id && courses && courses.length > 1 && (
                   <div
                     className="absolute top-full left-0 right-0 mt-2 rounded-xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150"
-                    style={{ background: "hsl(225 14% 12%)", border: "1px solid hsl(225 12% 20%)", boxShadow: "0 16px 48px rgba(0,0,0,0.5)" }}
+                    style={{ background: "hsl(258 14% 20%)", border: "1px solid hsl(258 12% 30%)", boxShadow: "0 16px 48px rgba(0,0,0,0.5)" }}
                   >
-                    <p className="px-4 py-2.5 text-[10px] font-bold uppercase tracking-widest border-b" style={{ color: "hsl(220 10% 65%)", borderColor: "hsl(225 12% 18%)" }}>
+                    <p className="px-4 py-2.5 text-[10px] font-bold uppercase tracking-widest border-b" style={{ color: "hsl(220 14% 78%)", borderColor: "hsl(258 12% 28%)" }}>
                       Pick a course
                     </p>
                     {courses.map(c => (
@@ -344,8 +345,8 @@ export default function CoursesPage() {
                         key={c.id}
                         onClick={() => launchMode(a.id, c.id)}
                         className="w-full flex items-center gap-3 px-4 py-3 text-left transition-colors border-b last:border-0"
-                        style={{ borderColor: "hsl(225 12% 16%)" }}
-                        onMouseEnter={e => (e.currentTarget.style.background = "hsl(225 12% 15%)")}
+                        style={{ borderColor: "hsl(258 12% 24%)" }}
+                        onMouseEnter={e => (e.currentTarget.style.background = "hsl(258 12% 23%)")}
                         onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
                       >
                         <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: c.color || "#7c5cfc" }} />
@@ -370,18 +371,18 @@ export default function CoursesPage() {
           </div>
 
           {recentHelp.length > 0 && (
-            <div className="mt-7 pt-5" style={{ borderTop: "1px solid hsl(225 12% 20%)" }}>
+            <div className="mt-7 pt-5" style={{ borderTop: "1px solid hsl(258 12% 30%)" }}>
               <p className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: "hsl(220 12% 78%)" }}>Recent</p>
               <div className="flex flex-col gap-1">
                 {recentHelp.map((item, i) => (
                   <Link key={i} href={`/courses/${item.courseId}`}>
                     <div className="flex items-center gap-3 group cursor-pointer rounded-lg px-2 py-1.5 -mx-2 transition-colors hover:bg-white/[0.03]">
                       <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: "#7c5cfc", opacity: 0.6 }} />
-                      <span className="text-sm group-hover:text-white transition-colors truncate" style={{ color: "hsl(220 12% 74%)" }}>
+                      <span className="text-sm group-hover:text-white transition-colors truncate" style={{ color: "hsl(220 16% 80%)" }}>
                         {item.title}
-                        <span className="ml-1.5 text-xs" style={{ color: "hsl(220 12% 68%)" }}>· {item.courseName}</span>
+                        <span className="ml-1.5 text-xs" style={{ color: "hsl(220 16% 79%)" }}>· {item.courseName}</span>
                       </span>
-                      <span className="text-[11px] ml-auto shrink-0 flex items-center gap-1 font-medium" style={{ color: "hsl(220 12% 68%)" }}>
+                      <span className="text-[11px] ml-auto shrink-0 flex items-center gap-1 font-medium" style={{ color: "hsl(220 16% 79%)" }}>
                         <Clock className="w-3 h-3" />{format(new Date(item.createdAt), "MMM d")}
                       </span>
                     </div>
@@ -410,7 +411,7 @@ export default function CoursesPage() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold" style={{ color: "hsl(220 20% 90%)" }}>Make drafts sound like you</p>
-              <p className="text-xs" style={{ color: "hsl(220 10% 68%)" }}>Set your writing voice — takes 2 min</p>
+              <p className="text-xs" style={{ color: "hsl(220 14% 79%)" }}>Set your writing voice — takes 2 min</p>
             </div>
             <ChevronRight className="w-4 h-4 shrink-0" style={{ color: "hsl(256 90% 67% / 0.6)" }} />
           </div>
@@ -421,7 +422,7 @@ export default function CoursesPage() {
       <div className="mt-3">
         <div className="flex items-center justify-between mb-5">
           <div>
-            <h2 className="text-xs font-bold uppercase tracking-widest" style={{ color: "hsl(220 12% 72%)" }}>Your Courses</h2>
+            <h2 className="text-xs font-bold uppercase tracking-widest" style={{ color: "hsl(220 16% 80%)" }}>Your Courses</h2>
             <p className="text-[11px] mt-0.5" style={{ color: "hsl(220 12% 76%)" }}>
               {courses && courses.length > 0 ? `${courses.length} course${courses.length !== 1 ? "s" : ""} · Kurspal learns as you study` : "Add a course to get started"}
             </p>
@@ -479,8 +480,8 @@ export default function CoursesPage() {
                   key={course.id}
                   className="group relative rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1"
                   style={{
-                    background: `linear-gradient(145deg, hsl(225 16% 16%) 0%, hsl(240 15% 14%) 100%)`,
-                    border: `1px solid hsl(225 12% 22%)`,
+                    background: `linear-gradient(145deg, hsl(258 16% 24%) 0%, hsl(258 15% 22%) 100%)`,
+                    border: `1px solid hsl(258 12% 32%)`,
                     boxShadow: isFeatured
                       ? `0 0 0 1px ${accent}35, 0 8px 32px ${accent}12`
                       : "0 2px 12px rgba(0,0,0,0.25)",
@@ -490,7 +491,7 @@ export default function CoursesPage() {
                     (e.currentTarget as HTMLDivElement).style.boxShadow = `0 0 0 1px ${accent}30, 0 16px 48px ${accent}18`;
                   }}
                   onMouseLeave={e => {
-                    (e.currentTarget as HTMLDivElement).style.borderColor = "hsl(225 12% 19%)";
+                    (e.currentTarget as HTMLDivElement).style.borderColor = "hsl(258 12% 29%)";
                     (e.currentTarget as HTMLDivElement).style.boxShadow = isFeatured
                       ? `0 0 0 1px ${accent}35, 0 8px 32px ${accent}12`
                       : "0 2px 12px rgba(0,0,0,0.25)";
@@ -510,7 +511,7 @@ export default function CoursesPage() {
                       <div className="flex items-center gap-2">
                         <h2 className="text-base font-bold text-foreground leading-tight truncate">{course.name}</h2>
                         {isFeatured && (
-                          <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full shrink-0" style={{ color: accent, background: `${accent}18`, border: `1px solid ${accent}30` }}>
+                          <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full shrink-0" style={{ color: textColor(accent), background: `${accent}18`, border: `1px solid ${accent}30` }}>
                             Active
                           </span>
                         )}
@@ -524,12 +525,12 @@ export default function CoursesPage() {
                       {materials.length > 0 && (
                         <div className="flex items-center gap-1 flex-wrap mt-1.5">
                           {materials.slice(0, 3).map((m: any) => (
-                            <span key={m.id} className="text-[10px] font-medium px-1.5 py-0.5 rounded-md" style={{ background: `${accent}14`, color: `${accent}cc`, border: `1px solid ${accent}20` }}>
+                            <span key={m.id} className="text-[10px] font-medium px-1.5 py-0.5 rounded-md" style={{ background: `${accent}14`, color: textColor(accent), border: `1px solid ${accent}20` }}>
                               {m.title.length > 22 ? m.title.slice(0, 22) + "…" : m.title}
                             </span>
                           ))}
                           {materials.length > 3 && (
-                            <span className="text-[10px] font-medium" style={{ color: "hsl(220 10% 58%)" }}>+{materials.length - 3} more</span>
+                            <span className="text-[10px] font-medium" style={{ color: "hsl(220 14% 76%)" }}>+{materials.length - 3} more</span>
                           )}
                         </div>
                       )}
@@ -559,11 +560,11 @@ export default function CoursesPage() {
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-[11px] flex items-center gap-1.5 truncate">
                           <Clock className="w-3 h-3 shrink-0" style={{ color: accent }} />
-                          <span className="truncate" style={{ color: "hsl(220 10% 72%)" }}>
+                          <span className="truncate" style={{ color: "hsl(220 14% 80%)" }}>
                             {lastAssignment.title}
                           </span>
                         </p>
-                        <span className="text-[10px] font-medium shrink-0" style={{ color: `${accent}99` }}>
+                        <span className="text-[10px] font-medium shrink-0" style={{ color: textColor(accent) }}>
                           {lastAskedLabel}
                         </span>
                       </div>
@@ -571,7 +572,7 @@ export default function CoursesPage() {
                   ) : (
                     <div className="mx-4 mb-3 px-3 py-2 rounded-lg flex items-center gap-2" style={{ background: "hsl(256 90% 67% / 0.06)", border: "1px solid hsl(256 90% 67% / 0.18)" }}>
                       <Sparkles className="w-3 h-3 shrink-0" style={{ color: "#9d80ff" }} />
-                      <p className="text-[11px]" style={{ color: "hsl(220 15% 68%)" }}>Your AI classmate is ready — drop your first question</p>
+                      <p className="text-[11px]" style={{ color: "hsl(220 19% 79%)" }}>Your AI classmate is ready — drop your first question</p>
                     </div>
                   )}
 
@@ -581,7 +582,7 @@ export default function CoursesPage() {
                       <button
                         className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] group/cta"
                         style={{
-                          background: "hsl(225 14% 17%)",
+                          background: "hsl(258 14% 27%)",
                           border: `1px solid ${accent}40`,
                           borderLeft: `3px solid ${accent}`,
                           color: "hsl(220 20% 88%)",
@@ -592,7 +593,7 @@ export default function CoursesPage() {
                           (e.currentTarget as HTMLButtonElement).style.boxShadow = `0 4px 20px ${accent}25`;
                         }}
                         onMouseLeave={e => {
-                          (e.currentTarget as HTMLButtonElement).style.background = "hsl(225 14% 17%)";
+                          (e.currentTarget as HTMLButtonElement).style.background = "hsl(258 14% 27%)";
                           (e.currentTarget as HTMLButtonElement).style.boxShadow = `0 2px 12px ${accent}15`;
                         }}
                       >
@@ -608,7 +609,7 @@ export default function CoursesPage() {
                     <Link href={`/courses/${course.id}`}>
                       <button
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all hover:-translate-y-px"
-                        style={{ background: `${accent}10`, border: `1px solid ${accent}28`, color: `${accent}dd` }}
+                        style={{ background: `${accent}10`, border: `1px solid ${accent}28`, color: textColor(accent) }}
                         onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = `${accent}1e`; }}
                         onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = `${accent}10`; }}
                       >
@@ -617,7 +618,7 @@ export default function CoursesPage() {
                       </button>
                     </Link>
                     {matCount === 0 && (
-                      <p className="w-full text-[11px] mt-0.5 pl-0.5" style={{ color: "hsl(220 10% 68%)" }}>
+                      <p className="w-full text-[11px] mt-0.5 pl-0.5" style={{ color: "hsl(220 14% 79%)" }}>
                         Adds context so answers match your exact course
                       </p>
                     )}
@@ -625,9 +626,9 @@ export default function CoursesPage() {
                       <Link href={`/assignments`}>
                         <button
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all hover:-translate-y-px"
-                          style={{ background: "hsl(225 14% 16%)", border: "1px solid hsl(225 12% 22%)", color: "hsl(220 10% 70%)" }}
+                          style={{ background: "hsl(258 14% 24%)", border: "1px solid hsl(258 12% 32%)", color: "hsl(220 14% 79%)" }}
                           onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 20% 88%)"; }}
-                          onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 10% 70%)"; }}
+                          onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 14% 79%)"; }}
                         >
                           <BookOpen className="w-3 h-3" />
                           {discCount} saved
@@ -643,22 +644,22 @@ export default function CoursesPage() {
             <button
               onClick={() => setIsCreateOpen(true)}
               className="rounded-2xl p-6 flex flex-col items-center justify-center gap-3 transition-all duration-200 min-h-[120px] group"
-              style={{ background: "hsl(225 14% 11%)", border: "1px solid hsl(225 12% 20%)" }}
+              style={{ background: "hsl(258 14% 19%)", border: "1px solid hsl(258 12% 30%)" }}
               onMouseEnter={e => {
                 (e.currentTarget as HTMLButtonElement).style.borderColor = "hsl(256 90% 67% / 0.3)";
                 (e.currentTarget as HTMLButtonElement).style.background = "hsl(256 90% 67% / 0.06)";
                 (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 0 20px hsl(256 90% 67% / 0.1)";
               }}
               onMouseLeave={e => {
-                (e.currentTarget as HTMLButtonElement).style.borderColor = "hsl(225 12% 20%)";
-                (e.currentTarget as HTMLButtonElement).style.background = "hsl(225 14% 11%)";
+                (e.currentTarget as HTMLButtonElement).style.borderColor = "hsl(258 12% 30%)";
+                (e.currentTarget as HTMLButtonElement).style.background = "hsl(258 14% 19%)";
                 (e.currentTarget as HTMLButtonElement).style.boxShadow = "none";
               }}
             >
               <div className="w-9 h-9 rounded-xl flex items-center justify-center transition-all group-hover:scale-110" style={{ background: "hsl(256 90% 67% / 0.12)", border: "1px solid hsl(256 90% 67% / 0.2)" }}>
                 <Plus className="w-4 h-4" style={{ color: "#9d80ff" }} />
               </div>
-              <span className="text-sm font-semibold" style={{ color: "hsl(220 10% 72%)" }}>New course</span>
+              <span className="text-sm font-semibold" style={{ color: "hsl(220 14% 80%)" }}>New course</span>
             </button>
           </div>
         ) : (
@@ -672,15 +673,15 @@ export default function CoursesPage() {
                     key={demo.name}
                     className="relative rounded-2xl overflow-hidden"
                     style={{
-                      background: "linear-gradient(145deg, hsl(225 16% 14%) 0%, hsl(240 15% 12%) 100%)",
-                      border: `1px solid hsl(225 12% 19%)`,
+                      background: "linear-gradient(145deg, hsl(258 16% 22%) 0%, hsl(258 15% 20%) 100%)",
+                      border: `1px solid hsl(258 12% 29%)`,
                     }}
                   >
                     <div className="h-[3px] w-full" style={{ background: `linear-gradient(90deg, ${accent}ee 0%, ${accent}44 60%, transparent 100%)` }} />
                     <div className="px-4 pt-3 pb-3 space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-bold text-white truncate">{demo.name}</span>
-                        <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full shrink-0" style={{ color: accent, background: `${accent}18`, border: `1px solid ${accent}30` }}>
+                        <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full shrink-0" style={{ color: textColor(accent), background: `${accent}18`, border: `1px solid ${accent}30` }}>
                           example
                         </span>
                       </div>
@@ -688,7 +689,7 @@ export default function CoursesPage() {
                         <span className="flex items-center gap-1"><GraduationCap className="w-3 h-3" />{demo.instructor}</span>
                         <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{demo.term}</span>
                       </div>
-                      <div className="flex gap-2 pt-1 text-[11px]" style={{ color: "hsl(220 10% 62%)" }}>
+                      <div className="flex gap-2 pt-1 text-[11px]" style={{ color: "hsl(220 14% 77%)" }}>
                         <span>{demo.materials} materials</span>
                         <span>·</span>
                         <span>{demo.discussions} discussions</span>
@@ -703,8 +704,8 @@ export default function CoursesPage() {
             <div
               className="relative rounded-2xl overflow-hidden px-7 py-8 flex flex-col items-center text-center"
               style={{
-                background: "linear-gradient(145deg, hsl(225 18% 10%) 0%, hsl(248 20% 12%) 100%)",
-                border: "1px solid hsl(225 12% 20%)",
+                background: "linear-gradient(145deg, hsl(258 18% 18%) 0%, hsl(258 18% 20%) 100%)",
+                border: "1px solid hsl(258 12% 30%)",
               }}
             >
               <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-2xl">
@@ -712,10 +713,10 @@ export default function CoursesPage() {
               </div>
               <div className="relative z-10">
                 <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-4 mx-auto" style={{ background: "hsl(256 90% 67% / 0.14)", border: "1px solid hsl(256 90% 67% / 0.25)" }}>
-                  <Sparkles className="w-5 h-5" style={{ color: "#7c5cfc" }} />
+                  <Sparkles className="w-5 h-5" style={{ color: textColor("#7c5cfc") }} />
                 </div>
                 <h2 className="text-lg font-bold text-white mb-1">Add your first course</h2>
-                <p className="text-sm mb-5 max-w-xs mx-auto leading-relaxed" style={{ color: "hsl(220 10% 68%)" }}>
+                <p className="text-sm mb-5 max-w-xs mx-auto leading-relaxed" style={{ color: "hsl(220 14% 79%)" }}>
                   Your AI classmate will learn your syllabus and write in your voice.
                 </p>
                 <button
@@ -736,8 +737,8 @@ export default function CoursesPage() {
         const last = recentHelp[0];
         return (
           <div className="relative rounded-2xl overflow-hidden px-7 py-6" style={{
-            background: "linear-gradient(135deg, hsl(225 18% 9%) 0%, hsl(248 20% 11%) 100%)",
-            border: "1px solid hsl(225 12% 17%)",
+            background: "linear-gradient(135deg, hsl(258 18% 17%) 0%, hsl(258 18% 19%) 100%)",
+            border: "1px solid hsl(258 12% 27%)",
           }}>
             <div className="absolute inset-0 pointer-events-none">
               <div className="absolute -bottom-12 left-1/2 -translate-x-1/2 w-64 h-32 rounded-full blur-3xl opacity-15" style={{ background: "#7c5cfc" }} />
@@ -751,7 +752,7 @@ export default function CoursesPage() {
                 {last ? (
                   <>
                     <p className="text-sm font-semibold text-white">Picked up where you left off</p>
-                    <p className="text-xs mt-0.5 truncate" style={{ color: "hsl(220 10% 68%)" }}>
+                    <p className="text-xs mt-0.5 truncate" style={{ color: "hsl(220 14% 79%)" }}>
                       <span style={{ color: "#9d80ff" }}>{last.courseName}</span>
                       {" · "}{last.title}
                       {" · "}{format(new Date(last.createdAt), "MMM d")}
@@ -760,7 +761,7 @@ export default function CoursesPage() {
                 ) : (
                   <>
                     <p className="text-sm font-semibold text-white">Keep the momentum going</p>
-                    <p className="text-xs mt-0.5" style={{ color: "hsl(220 10% 68%)" }}>Kurspal learns from your materials and adapts to your voice over time.</p>
+                    <p className="text-xs mt-0.5" style={{ color: "hsl(220 14% 79%)" }}>Kurspal learns from your materials and adapts to your voice over time.</p>
                   </>
                 )}
               </div>

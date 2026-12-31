@@ -58,39 +58,39 @@ const clerkAppearance = {
   variables: {
     colorPrimary: "#7c5cfc",
     colorForeground: "#e4e7f0",
-    colorMutedForeground: "#a0a4b8",
+    colorMutedForeground: "#bfc1cf",
     colorDanger: "#ef4444",
-    colorBackground: "#13111e",
-    colorInput: "#1e1b2e",
+    colorBackground: "#262434",
+    colorInput: "#322f43",
     colorInputForeground: "#e4e7f0",
-    colorNeutral: "#2a2340",
+    colorNeutral: "#443e58",
     fontFamily: "Inter, sans-serif",
     borderRadius: "0.75rem",
   },
   elements: {
     rootBox: "w-full flex justify-center",
-    cardBox: "bg-[#1a1728] rounded-2xl w-[440px] max-w-full overflow-hidden shadow-2xl border border-[#2a2340]",
+    cardBox: "bg-[#2e2b3d] rounded-2xl w-[440px] max-w-full overflow-hidden shadow-2xl border border-[#443e58]",
     card: "!shadow-none !border-0 !bg-transparent !rounded-none",
     footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
     headerTitle: "text-[#e4e7f0]",
-    headerSubtitle: "text-[#a0a4b8]",
+    headerSubtitle: "text-[#bfc1cf]",
     socialButtonsBlockButtonText: "text-[#e4e7f0]",
     formFieldLabel: "text-[#c4c8d8]",
     footerActionLink: "text-[#a78bfa] hover:text-[#7c5cfc]",
-    footerActionText: "text-[#a0a4b8]",
-    dividerText: "text-[#a0a4b8]",
+    footerActionText: "text-[#bfc1cf]",
+    dividerText: "text-[#bfc1cf]",
     identityPreviewEditButton: "text-[#a78bfa]",
     formFieldSuccessText: "text-green-400",
     alertText: "text-[#e4e7f0]",
     logoBox: "mb-1",
     logoImage: "h-10 w-10",
-    socialButtonsBlockButton: "border-[#2a2340] bg-[#1e1b2e] hover:bg-[#252236] text-[#e4e7f0]",
+    socialButtonsBlockButton: "border-[#443e58] bg-[#322f43] hover:bg-[#3d3952] text-[#e4e7f0]",
     formButtonPrimary: "bg-[#7c5cfc] hover:bg-[#6b4ef0] text-white",
-    formFieldInput: "bg-[#1e1b2e] border-[#2a2340] text-[#e4e7f0]",
-    footerAction: "border-t border-[#2a2340]",
-    dividerLine: "bg-[#2a2340]",
-    alert: "bg-[#1e1b2e] border-[#2a2340]",
-    otpCodeFieldInput: "bg-[#1e1b2e] border-[#2a2340] text-[#e4e7f0]",
+    formFieldInput: "bg-[#322f43] border-[#443e58] text-[#e4e7f0]",
+    footerAction: "border-t border-[#443e58]",
+    dividerLine: "bg-[#443e58]",
+    alert: "bg-[#322f43] border-[#443e58]",
+    otpCodeFieldInput: "bg-[#322f43] border-[#443e58] text-[#e4e7f0]",
     formFieldRow: "",
     main: "",
   },
@@ -117,7 +117,7 @@ function ClerkQueryClientCacheInvalidator() {
 
 function SignInPage() {
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center px-4" style={{ background: "#0d0e13" }}>
+    <div className="flex min-h-[100dvh] items-center justify-center px-4" style={{ background: "#1e202b" }}>
       <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
     </div>
   );
@@ -125,7 +125,7 @@ function SignInPage() {
 
 function SignUpPage() {
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center px-4" style={{ background: "#0d0e13" }}>
+    <div className="flex min-h-[100dvh] items-center justify-center px-4" style={{ background: "#1e202b" }}>
       <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} />
     </div>
   );
@@ -143,7 +143,7 @@ function AuthenticatedApp() {
     const hasSession = /(?:^|;\s*)__client_uat(?:_\w+)?=[1-9]/.test(document.cookie);
     if (location === "/" && !hasSession) return <LandingPage />;
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center" style={{ background: "#0d0e13" }}>
+      <div className="flex min-h-[100dvh] items-center justify-center" style={{ background: "#1e202b" }}>
         <div className="w-6 h-6 rounded-full border-2 border-[#7c5cfc] border-t-transparent animate-spin" />
       </div>
     );

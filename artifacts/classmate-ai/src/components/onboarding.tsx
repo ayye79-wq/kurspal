@@ -112,7 +112,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
         {screen === 1 && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-400">
             <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center mb-6">
-              <Sparkles className="w-6 h-6 text-primary" />
+              <Sparkles className="w-6 h-6 text-primary-soft" />
             </div>
             <h1 className="text-3xl font-bold leading-tight mb-3">
               From confused<br />→ clear in seconds.
@@ -188,7 +188,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
             {!explainContent && !isStreaming && (
               <>
                 <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6" style={{ background: "hsl(256 90% 67% / 0.12)", border: "1px solid hsl(256 90% 67% / 0.2)" }}>
-                  <Sparkles className="w-6 h-6 text-primary" />
+                  <Sparkles className="w-6 h-6 text-primary-soft" />
                 </div>
                 <h1 className="text-2xl font-bold mb-1">Drop your notes. I'll break it down.</h1>
                 <p className="text-muted-foreground text-sm mb-5">Clear explanation. Key points. Easy to review.</p>
@@ -206,7 +206,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
                 />
                 {/* Preview teaser */}
                 <div className="rounded-xl border px-4 py-3 mb-4" style={{ background: "hsl(256 90% 67% / 0.08)", borderColor: "hsl(256 90% 67% / 0.2)" }}>
-                  <p className="text-[11px] font-semibold text-primary uppercase tracking-wider mb-2">What you'll get</p>
+                  <p className="text-[11px] font-semibold text-primary-soft uppercase tracking-wider mb-2">What you'll get</p>
                   <ul className="space-y-1">
                     {[
                       "Simple explanation — no jargon",
@@ -215,7 +215,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
                       "Quick check questions",
                     ].map(item => (
                       <li key={item} className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <span className="text-primary font-bold text-[10px]">✔</span>
+                        <span className="text-primary-soft font-bold text-[10px]">✔</span>
                         {item}
                       </li>
                     ))}
@@ -242,7 +242,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
               <div className="animate-in fade-in duration-300">
                 <div className="flex items-center gap-2 mb-4">
                   <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: "hsl(256 90% 67% / 0.12)" }}>
-                    <Sparkles className="w-4 h-4 text-primary" />
+                    <Sparkles className="w-4 h-4 text-primary-soft" />
                   </div>
                   <span className="text-sm font-medium text-muted-foreground transition-all duration-300">
                     {isStreaming ? LOADING_MSGS[loadingMsgIdx] : "Here's your breakdown"}

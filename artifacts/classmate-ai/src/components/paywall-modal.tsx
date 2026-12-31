@@ -147,7 +147,7 @@ export function PaywallModal({ feature, onClose }: PaywallModalProps) {
               </p>
             </div>
             <div className="text-right">
-              <p className="text-lg font-black text-primary">{isAnnual ? "$39.99" : "$4.99"}</p>
+              <p className="text-lg font-black text-primary-soft">{isAnnual ? "$39.99" : "$4.99"}</p>
               <p className="text-[10px] text-muted-foreground">{isAnnual ? "/year" : "/month"}</p>
             </div>
           </div>

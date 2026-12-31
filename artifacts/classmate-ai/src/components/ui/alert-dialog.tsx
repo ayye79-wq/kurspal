@@ -38,8 +38,8 @@ const AlertDialogContent = React.forwardRef<
         className
       )}
       style={{
-        background: "hsl(225 16% 13%)",
-        border: "1px solid hsl(225 12% 21%)",
+        background: "hsl(258 16% 21%)",
+        border: "1px solid hsl(258 12% 31%)",
         boxShadow: "0 24px 64px rgba(0,0,0,0.6), 0 8px 24px rgba(0,0,0,0.4)",
       }}
       {...props}
@@ -95,7 +95,7 @@ const AlertDialogDescription = React.forwardRef<
   <AlertDialogPrimitive.Description
     ref={ref}
     className={cn("text-sm", className)}
-    style={{ color: "hsl(220 10% 50%)" }}
+    style={{ color: "hsl(220 14% 74%)" }}
     {...props}
   />
 ))

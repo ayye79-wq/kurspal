@@ -1,3 +1,4 @@
+import { textColor } from "@/lib/utils";
 import { useState } from "react";
 import { Sparkles, ArrowRight, Loader2, Lock, RotateCcw } from "lucide-react";
 import { useSSE, DailyLimitError } from "../hooks/use-sse";
@@ -105,14 +106,14 @@ export function LiveDemo({ onSignUp }: { onSignUp: () => void }) {
           Try it live — no sign up
         </div>
         <h2 className="text-2xl sm:text-3xl font-bold text-white">See Kurspal think — right now</h2>
-        <p className="text-sm mt-2" style={{ color: "hsl(220 10% 62%)" }}>
+        <p className="text-sm mt-2" style={{ color: "hsl(220 14% 77%)" }}>
           Pick an example or type your own. Watch a real answer stream in live.
         </p>
       </div>
 
-      <div className="rounded-2xl overflow-hidden" style={{ background: "hsl(225 16% 10%)", border: "1px solid hsl(225 12% 18%)" }}>
+      <div className="rounded-2xl overflow-hidden" style={{ background: "hsl(258 16% 18%)", border: "1px solid hsl(258 12% 28%)" }}>
         {/* ── Input ── */}
-        <div className="px-5 sm:px-6 py-5" style={{ borderBottom: content || hasRun ? "1px solid hsl(225 12% 16%)" : "none" }}>
+        <div className="px-5 sm:px-6 py-5" style={{ borderBottom: content || hasRun ? "1px solid hsl(258 12% 24%)" : "none" }}>
           <div className="flex flex-wrap gap-2 mb-3">
             {DEMO_EXAMPLES.map((ex) => (
               <button
@@ -121,9 +122,9 @@ export function LiveDemo({ onSignUp }: { onSignUp: () => void }) {
                 disabled={isStreaming}
                 className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full transition-all disabled:opacity-50"
                 style={{
-                  background: activeTag === ex.tag ? `${ex.color}22` : "hsl(225 14% 14%)",
-                  color: activeTag === ex.tag ? ex.color : "hsl(220 10% 60%)",
-                  border: `1px solid ${activeTag === ex.tag ? `${ex.color}45` : "hsl(225 12% 18%)"}`,
+                  background: activeTag === ex.tag ? `${ex.color}22` : "hsl(258 14% 22%)",
+                  color: activeTag === ex.tag ? textColor(ex.color) : "hsl(220 14% 77%)",
+                  border: `1px solid ${activeTag === ex.tag ? `${ex.color}45` : "hsl(258 12% 28%)"}`,
                 }}
               >
                 {ex.tag}
@@ -142,9 +143,9 @@ export function LiveDemo({ onSignUp }: { onSignUp: () => void }) {
             maxLength={2000}
             placeholder="Ask anything — a concept to explain, a post to write, an assignment to start…"
             className="w-full resize-none rounded-xl px-4 py-3 text-sm text-white placeholder:text-[hsl(220_10%_42%)] outline-none transition-colors disabled:opacity-60"
-            style={{ background: "hsl(225 18% 8%)", border: "1px solid hsl(225 12% 20%)" }}
+            style={{ background: "hsl(258 18% 16%)", border: "1px solid hsl(258 12% 30%)" }}
             onFocus={(e) => (e.currentTarget.style.borderColor = "#7c5cfc")}
-            onBlur={(e) => (e.currentTarget.style.borderColor = "hsl(225 12% 20%)")}
+            onBlur={(e) => (e.currentTarget.style.borderColor = "hsl(258 12% 30%)")}
           />
 
           <button
@@ -190,7 +191,7 @@ export function LiveDemo({ onSignUp }: { onSignUp: () => void }) {
                   )}
                 </div>
                 {content && (
-                  <p className="text-[11px] mt-3 flex items-center gap-1.5" style={{ color: "hsl(220 10% 42%)" }}>
+                  <p className="text-[11px] mt-3 flex items-center gap-1.5" style={{ color: "hsl(220 14% 72%)" }}>
                     <span className="inline-block w-1 h-1 rounded-full shrink-0" style={{ background: "hsl(220 10% 35%)" }} />
                     AI-generated · verify with your course materials
                   </p>
@@ -219,7 +220,7 @@ export function LiveDemo({ onSignUp }: { onSignUp: () => void }) {
               <Lock className="w-5 h-5" style={{ color: "#9d80ff" }} />
             </div>
             <p className="text-base font-bold text-white mb-1.5">You've used up the free demo</p>
-            <p className="text-sm mb-4 max-w-sm mx-auto" style={{ color: "hsl(220 10% 64%)" }}>
+            <p className="text-sm mb-4 max-w-sm mx-auto" style={{ color: "hsl(220 14% 78%)" }}>
               Create a free account to keep going — 10 AI requests a day, no credit card.
             </p>
             <button
@@ -236,7 +237,7 @@ export function LiveDemo({ onSignUp }: { onSignUp: () => void }) {
         {done && (
           <div
             className="px-5 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3"
-            style={{ borderTop: "1px solid hsl(225 12% 16%)", background: "linear-gradient(135deg, hsl(256 30% 12%) 0%, hsl(225 20% 10%) 100%)" }}
+            style={{ borderTop: "1px solid hsl(258 12% 24%)", background: "linear-gradient(135deg, hsl(258 18% 20%) 0%, hsl(258 18% 18%) 100%)" }}
           >
             <p className="text-sm text-center sm:text-left" style={{ color: "hsl(220 10% 78%)" }}>
               <span className="font-bold text-white">Like that?</span> Sign up free to add your courses and keep going.

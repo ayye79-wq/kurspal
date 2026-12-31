@@ -76,7 +76,7 @@ export default function ToneProfilePage() {
                 value={writingSample}
                 onChange={(e) => setWritingSample(e.target.value)}
               />
-              <div className={`absolute bottom-3 right-3 text-xs tabular-nums ${hasEnoughWords ? "text-primary" : "text-muted-foreground"}`}>
+              <div className={`absolute bottom-3 right-3 text-xs tabular-nums ${hasEnoughWords ? "text-primary-soft" : "text-muted-foreground"}`}>
                 {wordCount} {wordCount === 1 ? "word" : "words"}
                 {!hasEnoughWords && wordCount > 0 && (
                   <span className="ml-1 text-muted-foreground">— add {150 - wordCount} more</span>
@@ -106,14 +106,14 @@ export default function ToneProfilePage() {
           <Card className="border-primary/20 bg-primary/5 shadow-sm">
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-medium flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-primary" />
+                <Sparkles className="w-4 h-4 text-primary-soft" />
                 How your classmate sees your voice
               </CardTitle>
             </CardHeader>
             <CardContent>
               {saveToneProfile.isPending ? (
                 <div className="flex flex-col items-center justify-center py-8 gap-3 text-muted-foreground">
-                  <Loader2 className="w-7 h-7 animate-spin text-primary" />
+                  <Loader2 className="w-7 h-7 animate-spin text-primary-soft" />
                   <p className="text-sm">Reading your vocabulary, pacing, and tone…</p>
                 </div>
               ) : (
@@ -121,7 +121,7 @@ export default function ToneProfilePage() {
                   <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground/90">
                     {profile!.toneSummary}
                   </p>
-                  <div className="pt-3 border-t border-primary/20 flex items-center gap-2 text-primary text-sm font-medium">
+                  <div className="pt-3 border-t border-primary/20 flex items-center gap-2 text-primary-soft text-sm font-medium">
                     <CheckCircle2 className="w-4 h-4" />
                     Active on all drafts across every course
                   </div>
@@ -146,7 +146,7 @@ export default function ToneProfilePage() {
                 { step: "3", text: "Every discussion draft from now on will sound like you wrote it" },
               ].map(({ step, text }) => (
                 <div key={step} className="flex items-center gap-4 px-6 py-3.5 bg-card">
-                  <div className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">{step}</div>
+                  <div className="w-6 h-6 rounded-full bg-primary/10 text-primary-soft flex items-center justify-center text-xs font-bold shrink-0">{step}</div>
                   <p className="text-sm text-muted-foreground">{text}</p>
                 </div>
               ))}
