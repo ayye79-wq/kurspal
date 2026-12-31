@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { clerkClient } from "@clerk/express";
-import { db, aiUsageTable, coursesTable, assignmentsTable, toneProfilesTable, usersTable } from "@workspace/db";
+import { db, aiUsageTable, chatsTable, coursesTable, assignmentsTable, toneProfilesTable, usersTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/clerkAuthMiddleware";
 import {
   FREE_DAILY_AI_LIMIT,
@@ -48,6 +48,7 @@ router.delete("/me", requireAuth, async (req, res): Promise<void> => {
     await db.transaction(async (tx) => {
       // Cost totals stay, no longer linked to the person.
       await tx.update(aiUsageTable).set({ userId: null }).where(eq(aiUsageTable.userId, userId));
+      await tx.delete(chatsTable).where(eq(chatsTable.userId, userId));
       await tx.delete(assignmentsTable).where(eq(assignmentsTable.userId, userId));
       await tx.delete(coursesTable).where(eq(coursesTable.userId, userId));
       await tx.delete(toneProfilesTable).where(eq(toneProfilesTable.userId, userId));

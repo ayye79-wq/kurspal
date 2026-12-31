@@ -9,7 +9,7 @@ vi.mock("@clerk/express", () => fakeClerk);
 vi.mock("../src/stripeClient", () => fakeStripeClient);
 
 const { default: app } = await import("../src/app");
-const { db, aiUsageTable, usersTable, courseMaterialsTable, toneProfilesTable } = await import("@workspace/db");
+const { db, chatsTable, chatMessagesTable, aiUsageTable, usersTable, courseMaterialsTable, toneProfilesTable } = await import("@workspace/db");
 const { getUsageToday, hasActivePremium, usageDate, FREE_DAILY_AI_LIMIT } = await import("../src/lib/premium");
 const { eq } = await import("drizzle-orm");
 const { chooseText, MAX_MATERIAL_CHARS } = await import("../src/lib/courseContext");
@@ -39,6 +39,8 @@ async function chat(userId: string, courseId?: number) {
 beforeEach(() => {
   ai.fail = false;
   ai.ownStory = false;
+  ai.cutOff = false;
+  ai.answer = "Here is an answer.";
   ai.calls = [];
 });
 
@@ -774,5 +776,141 @@ describe("browser protections", () => {
       expect(headers["strict-transport-security"]).toContain("max-age=");
       expect(headers["x-powered-by"]).toBeUndefined();
     }
+  });
+});
+
+describe("saved chats", () => {
+  type Extra = { chatId?: number | null; retry?: boolean; mode?: string; save?: boolean };
+  const ask = async (userId: string, courseId: number, text: string, extra: Extra = {}) => {
+    const res = await request(app).post("/api/ai/chat").set(as(userId))
+      .send({ courseId, save: true, messages: [{ role: "user", content: text }], ...extra });
+    return { status: res.status, text: res.text, chatId: Number(res.headers["x-chat-id"]) || null };
+  };
+  const list = async (userId: string, courseId: number) =>
+    (await request(app).get(`/api/courses/${courseId}/chats`).set(as(userId))).body as { id: number; title: string }[];
+  const read = async (userId: string, chatId: number | null) => {
+    const res = await request(app).get(`/api/chats/${chatId}`).set(as(userId));
+    return (res.body.messages as { role: string; content: string; mode: string | null }[]).map((m) => m.content);
+  };
+
+  it("keeps questions and answers together, with the newest chat first", async () => {
+    const alice = newUser();
+    const { id } = await createCourse(alice);
+    const first = await ask(alice, id, "What is\n mitosis?", { mode: "explain" });
+    const second = await ask(alice, id, "x".repeat(300));
+    expect((await list(alice, id)).map((c) => c.id)).toEqual([second.chatId, first.chatId]);
+    ai.answer = "Another answer.";
+    await ask(alice, id, "And meiosis?", { chatId: first.chatId });
+
+    const chats = await list(alice, id);
+    expect(chats.map((c) => c.id)).toEqual([first.chatId, second.chatId]);
+    expect(chats[0].title).toBe("What is mitosis?");
+    expect(chats[1].title).toHaveLength(80);
+    const saved = (await request(app).get(`/api/chats/${first.chatId}`).set(as(alice))).body;
+    expect(saved).toMatchObject({ courseId: id, title: "What is mitosis?" });
+    expect(saved.messages).toEqual([
+      { role: "user", content: "What is\n mitosis?", mode: "explain" },
+      { role: "assistant", content: "Here is an answer.", mode: null },
+      { role: "user", content: "And meiosis?", mode: null },
+      { role: "assistant", content: "Another answer.", mode: null },
+    ]);
+  });
+
+  it("never shows, changes or continues another student's chat", async () => {
+    const alice = newUser();
+    const bob = newUser();
+    const { id } = await createCourse(alice);
+    const bobs = await createCourse(bob);
+    const { chatId } = await ask(alice, id, "My private question");
+
+    expect(await list(bob, id)).toEqual([]);
+    expect((await request(app).get(`/api/chats/${chatId}`).set(as(bob))).status).toBe(404);
+    expect((await request(app).patch(`/api/chats/${chatId}`).set(as(bob)).send({ title: "Mine" })).status).toBe(404);
+    expect((await request(app).delete(`/api/chats/${chatId}`).set(as(bob))).status).toBe(404);
+    // Bob names Alice's chat, once with her course and once with his own.
+    expect((await ask(bob, id, "Let me in", { chatId })).chatId).toBeNull();
+    const other = await ask(bob, bobs.id, "Let me in", { chatId });
+    expect(other.chatId).not.toBe(chatId);
+    expect(other.chatId).not.toBeNull();
+    expect(await read(alice, chatId)).toEqual(["My private question", "Here is an answer."]);
+    expect(await list(alice, id)).toHaveLength(1);
+    for (const url of [`/api/courses/${id}/chats`, `/api/chats/${chatId}`]) expect((await request(app).get(url)).status).toBe(401);
+    expect((await request(app).get("/api/chats/abc").set(as(alice))).status).toBe(404);
+  });
+
+  it("keeps the question when the answer fails or is cut off, and answers it on Try again without asking twice", async () => {
+    const alice = newUser();
+    const { id } = await createCourse(alice);
+    ai.fail = true;
+    const { chatId } = await ask(alice, id, "Hello");
+    expect(await read(alice, chatId)).toEqual(["Hello"]);
+    ai.fail = false;
+    ai.cutOff = true;
+    await ask(alice, id, "Hello", { chatId, retry: true });
+    expect(await read(alice, chatId)).toEqual(["Hello"]);
+    ai.cutOff = false;
+    await ask(alice, id, "Hello", { chatId, retry: true });
+    expect(await read(alice, chatId)).toEqual(["Hello", "Here is an answer."]);
+  });
+
+  it("replaces an answer on Try again, but only once the new one is complete", async () => {
+    const alice = newUser();
+    const { id } = await createCourse(alice);
+    const { chatId } = await ask(alice, id, "One");
+    await ask(alice, id, "Two", { chatId });
+    ai.fail = true;
+    await ask(alice, id, "Two", { chatId, retry: true });
+    expect(await read(alice, chatId)).toEqual(["One", "Here is an answer.", "Two", "Here is an answer."]);
+    ai.fail = false;
+    ai.answer = "Better.";
+    await ask(alice, id, "Two", { chatId, retry: true });
+    expect(await read(alice, chatId)).toEqual(["One", "Here is an answer.", "Two", "Better."]);
+    // The chat went on in another tab: nothing there may be lost.
+    await ask(alice, id, "One", { chatId, retry: true });
+    expect(await read(alice, chatId)).toEqual(["One", "Here is an answer.", "Two", "Better.", "One", "Better."]);
+  });
+
+  it("renames and deletes a chat, and starts a new one if a deleted chat goes on in another tab", async () => {
+    const alice = newUser();
+    const { id } = await createCourse(alice);
+    const { chatId } = await ask(alice, id, "Hello");
+    const rename = (title: unknown) => request(app).patch(`/api/chats/${chatId}`).set(as(alice)).send({ title });
+    expect((await rename("  Exam 1  ")).body.title).toBe("Exam 1");
+    expect((await rename("   ")).status).toBe(400);
+    expect((await list(alice, id))[0].title).toBe("Exam 1");
+
+    expect((await request(app).delete(`/api/chats/${chatId}`).set(as(alice))).status).toBe(204);
+    expect(await list(alice, id)).toEqual([]);
+    expect(await db.select().from(chatMessagesTable).where(eq(chatMessagesTable.chatId, chatId!))).toEqual([]);
+    const next = await ask(alice, id, "Still here", { chatId });
+    expect(await read(alice, next.chatId)).toEqual(["Still here", "Here is an answer."]);
+  });
+
+  it("stores nothing for the phone app and older pages, which don't show saved chats", async () => {
+    const alice = newUser();
+    const { id } = await createCourse(alice);
+    const res = await ask(alice, id, "Hello", { save: undefined });
+    expect([res.status, res.chatId]).toEqual([200, null]);
+    expect(await list(alice, id)).toEqual([]);
+  });
+
+  it("saves text with characters the database refuses", async () => {
+    const alice = newUser();
+    const { id } = await createCourse(alice);
+    const { chatId } = await ask(alice, id, "a\u0000b");
+    expect(await read(alice, chatId)).toEqual(["ab", "Here is an answer."]);
+  });
+
+  it("goes with its course and with the account", async () => {
+    const alice = newUser();
+    const one = await createCourse(alice);
+    const two = await createCourse(alice);
+    await ask(alice, one.id, "Hello");
+    await ask(alice, two.id, "Hello");
+    const left = () => db.select().from(chatsTable).where(eq(chatsTable.userId, alice));
+    expect((await request(app).delete(`/api/courses/${one.id}`).set(as(alice))).status).toBeLessThan(300);
+    expect(await left()).toHaveLength(1);
+    expect((await request(app).delete("/api/me").set(as(alice))).status).toBe(204);
+    expect(await left()).toEqual([]);
   });
 });

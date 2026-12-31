@@ -10,6 +10,8 @@ import {
 } from "@workspace/api-client-react";
 import { useSSE, DailyLimitError, reasonOf, refusal } from "@/hooks/use-sse";
 import { PaywallModal, type PaywallFeature } from "@/components/paywall-modal";
+import { newestThatFit, useChats } from "@/hooks/use-chats";
+import { PastChats } from "@/components/past-chats";
 import { useProgress } from "@/hooks/use-progress";
 import { ExplainOutput } from "@/components/explain-output";
 import { QuizOutput, type QuizQuestion } from "@/components/quiz-output";
@@ -26,7 +28,7 @@ import {
   ArrowLeft, GraduationCap, Calendar, Plus, FileText,
   Loader2, Upload, Send, Sparkles, PenLine, ClipboardList,
   Clock, ChevronRight, RotateCcw, BookOpen, Check, Copy,
-  Camera, X, ScanLine, ImageIcon,
+  Camera, X, ScanLine, ImageIcon, History, MessageSquarePlus,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
@@ -56,8 +58,13 @@ const MODE_ACTIVE: Record<Mode, { border: string; bg: string; text: string }> = 
   assignment: { border: "#2dd4bf50", bg: "hsl(172 66% 50% / 0.12)", text: "#5eead4" },
 };
 
+// Every course gets its own page state, so going from one course to another can't mix up their chats.
 export default function CourseDetailPage() {
   const { id } = useParams();
+  return <CourseDetail key={id} id={id} />;
+}
+
+function CourseDetail({ id }: { id: string | undefined }) {
   const courseId = parseInt(id || "0", 10);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -74,6 +81,10 @@ export default function CourseDetailPage() {
 
   // ── Chat state ────────────────────────────────────────────────────
   const [messages, setMessages] = useState<Message[]>([]);
+  const [chatId, setChatId] = useState<number | null>(null);
+  const saved = useChats(courseId);
+  const [pastOpen, setPastOpen] = useState(false);
+  const [isOpening, setIsOpening] = useState(false);
   const [input, setInput] = useState("");
   const [activeMode, setActiveMode] = useState<Mode>("chat");
   const [suggestedMode, setSuggestedMode] = useState<Mode | null>(null);
@@ -85,6 +96,7 @@ export default function CourseDetailPage() {
     return true;
   };
   const chatBottomRef = useRef<HTMLDivElement>(null);
+  const chatBoxRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
 
@@ -197,33 +209,112 @@ export default function CourseDetailPage() {
     }
   }, []);
 
+  // ── Saved chats ───────────────────────────────────────────────────
+  // Goes up whenever the student opens, starts or continues a chat, so a slow earlier load can't replace it.
+  const chatTurn = useRef(0);
+  const justOpened = useRef(false);
+
+  const openChat = async (id: number) => {
+    const turn = ++chatTurn.current;
+    setPastOpen(false);
+    setIsOpening(true);
+    try {
+      const chat = await saved.read(id);
+      if (turn !== chatTurn.current) return;
+      justOpened.current = true;
+      setChatId(id);
+      setQuizData(null);
+      setMessages(chat.messages.map((m) => ({ ...m, mode: m.mode ?? undefined })));
+    } catch {
+      if (turn === chatTurn.current) toast({ title: "Couldn't open the chat", description: "Please try again.", variant: "destructive" });
+    } finally {
+      if (turn === chatTurn.current) setIsOpening(false);
+    }
+  };
+
+  const newChat = () => {
+    chatTurn.current++;
+    setIsOpening(false);
+    setChatId(null);
+    setQuizData(null);
+    setMessages([]);
+    textareaRef.current?.focus();
+  };
+
+  // Continue where the student left off, unless they already started something.
+  const latestId = saved.chats?.[0]?.id;
   useEffect(() => {
+    if (latestId && chatTurn.current === 0) openChat(latestId);
+  }, [latestId]);
+
+  const changeChat = async (change: Promise<unknown>, failure: string) => {
+    try {
+      await change;
+      await saved.refresh();
+      return true;
+    } catch {
+      toast({ title: failure, description: "Please try again.", variant: "destructive" });
+      return false;
+    }
+  };
+  const renameChat = (id: number, title: string) => changeChat(saved.rename(id, title), "Couldn't rename the chat");
+  const deleteChat = async (id: number) => {
+    const done = await changeChat(saved.remove(id), "Couldn't delete the chat");
+    if (done && id === chatId) newChat();
+    return done;
+  };
+
+  useEffect(() => {
+    if (justOpened.current) {
+      // Show the end of the chat, but leave the page itself where it is.
+      justOpened.current = false;
+      if (chatBoxRef.current) chatBoxRef.current.scrollTop = chatBoxRef.current.scrollHeight;
+      return;
+    }
     chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, streamingContent]);
+
+  /** Sends a question and shows the answer; the server saves both. Resolves to false if there is no answer. */
+  const ask = async (before: Message[], question: Message, oldAnswer?: Message) => {
+    chatTurn.current++;
+    setIsOpening(false);
+    const asked = [...before, question];
+    setMessages(asked);
+    try {
+      const reply = await chatStream("/api/ai/chat", {
+        courseId,
+        chatId,
+        save: true,
+        retry: oldAnswer !== undefined || messages.at(-1) === question,
+        mode: question.mode && question.mode !== "chat" ? question.mode : undefined,
+        messages: newestThatFit(asked).map(m => ({ role: m.role, content: m.content })),
+      }, (response) => {
+        const id = Number(response.headers.get("X-Chat-Id")) || null;
+        if (id) setChatId(id);
+        else toast({ title: "This chat isn't being saved", description: "Copy the answer if you want to keep it." });
+      });
+      setMessages([...asked, { role: "assistant", content: reply }]);
+      return true;
+    } catch (e: any) {
+      // The answer being replaced is still saved, so keep showing it.
+      if (oldAnswer) setMessages([...asked, oldAnswer]);
+      if (e?.name !== "AbortError" && !limitHit(e)) {
+        toast({ title: "Something went wrong", description: reasonOf(e), variant: "destructive" });
+      }
+      return false;
+    } finally {
+      saved.refresh();
+    }
+  };
 
   const sendMessage = async (mode: Mode = activeMode) => {
     const content = input.trim();
     if (!content || isStreaming) return;
 
   
-    const newMessages: Message[] = [...messages, { role: "user", content, mode }];
-    setMessages(newMessages);
     setInput("");
     setActiveMode("chat");
-
-    try {
-      const reply = await chatStream("/api/ai/chat", {
-        courseId,
-        mode: mode !== "chat" ? mode : undefined,
-        messages: newMessages.map(m => ({ role: m.role, content: m.content })),
-      });
-      setMessages([...newMessages, { role: "assistant", content: reply }]);
-      trackSession();
-    } catch (e: any) {
-      if (e?.name !== "AbortError" && !limitHit(e)) {
-        toast({ title: "Something went wrong", description: reasonOf(e), variant: "destructive" });
-      }
-    }
+    if (await ask(messages, { role: "user", content, mode })) trackSession();
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -246,18 +337,7 @@ export default function CourseDetailPage() {
   // ── Quick follow-up actions ───────────────────────────────────────
   const sendQuickFollowUp = async (text: string) => {
     if (isStreaming) return;
-    const newMessages: Message[] = [...messages, { role: "user", content: text }];
-    setMessages(newMessages);
-    try {
-      const reply = await chatStream("/api/ai/chat", {
-        courseId,
-        messages: newMessages.map(m => ({ role: m.role, content: m.content })),
-      });
-      setMessages([...newMessages, { role: "assistant", content: reply }]);
-      trackSession();
-    } catch (e) {
-      if (!limitHit(e)) toast({ title: "Something went wrong", description: reasonOf(e), variant: "destructive" });
-    }
+    if (await ask(messages, { role: "user", content: text })) trackSession();
   };
 
   const sendStudyGuide = (content: string) => {
@@ -293,38 +373,17 @@ export default function CourseDetailPage() {
     const content = text.trim();
     if (!content || isStreaming) return;
     closeScan();
-    const newMessages: Message[] = [...messages, { role: "user", content, mode }];
-    setMessages(newMessages);
     setActiveMode("chat");
-    try {
-      const reply = await chatStream("/api/ai/chat", {
-        courseId,
-        mode: mode !== "chat" ? mode : undefined,
-        messages: newMessages.map(m => ({ role: m.role, content: m.content })),
-      });
-      setMessages([...newMessages, { role: "assistant", content: reply }]);
-    } catch (e) {
-      if (!limitHit(e)) toast({ title: "Something went wrong", description: reasonOf(e), variant: "destructive" });
-    }
+    await ask(messages, { role: "user", content, mode });
   };
 
   const tryAgain = async () => {
-    if (isStreaming || messages.length < 2) return;
-    const lastUser = messages[messages.length - 2];
-    if (lastUser?.role !== "user") return;
-    const prevMessages = messages.slice(0, -2);
-    const newMessages: Message[] = [...prevMessages, { role: "user", content: lastUser.content, mode: lastUser.mode }];
-    setMessages(newMessages);
-    try {
-      const reply = await chatStream("/api/ai/chat", {
-        courseId,
-        mode: lastUser.mode && lastUser.mode !== "chat" ? lastUser.mode : undefined,
-        messages: newMessages.map(m => ({ role: m.role, content: m.content })),
-      });
-      setMessages([...newMessages, { role: "assistant", content: reply }]);
-    } catch (e) {
-      if (!limitHit(e)) toast({ title: "Something went wrong", description: reasonOf(e), variant: "destructive" });
-    }
+    if (isStreaming) return;
+    const last = messages.at(-1);
+    const answer = last?.role === "assistant" ? last : undefined;
+    const question = answer ? messages.at(-2) : last;
+    if (question?.role !== "user") return;
+    await ask(messages.slice(0, answer ? -2 : -1), question, answer);
   };
 
   // ── Save discussion ───────────────────────────────────────────────
@@ -543,8 +602,31 @@ export default function CourseDetailPage() {
       <Card className="border-border/60 shadow-md overflow-hidden" style={{ borderTop: `2.5px solid ${accent}` }}>
         {/* Messages */}
         <CardContent className="p-0">
+          <div className="flex items-center gap-1 pl-4 pr-2 py-2 border-b border-border/40">
+            <p className="flex-1 min-w-0 truncate text-sm font-medium text-foreground">
+              {saved.chats?.find((c) => c.id === chatId)?.title ?? "New chat"}
+            </p>
+            <button onClick={() => { saved.refresh(); setPastOpen(true); }} disabled={isStreaming} className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all disabled:opacity-40">
+              <History className="w-3.5 h-3.5"/> Past chats
+            </button>
+            {messages.length > 0 && (
+              <button onClick={newChat} disabled={isStreaming} className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all disabled:opacity-40">
+                <MessageSquarePlus className="w-3.5 h-3.5"/> New chat
+              </button>
+            )}
+          </div>
+          <PastChats
+            open={pastOpen}
+            onOpenChange={setPastOpen}
+            chats={saved.chats}
+            failed={saved.isError}
+            currentId={chatId}
+            onPick={(id) => (id === chatId ? setPastOpen(false) : openChat(id))}
+            onRename={renameChat}
+            onDelete={deleteChat}
+          />
           {messages.length > 0 && (
-            <div className="p-4 space-y-4 max-h-[480px] overflow-y-auto border-b border-border/40" onMouseUp={handleMessagesMouseUp}>
+            <div ref={chatBoxRef} className="p-4 space-y-4 max-h-[480px] overflow-y-auto border-b border-border/40" onMouseUp={handleMessagesMouseUp}>
               {messages.map((msg, i) => {
                 const prevUser = messages[i - 1];
                 const isExplain = msg.role === "assistant" && prevUser?.mode === "explain";
@@ -575,6 +657,9 @@ export default function CourseDetailPage() {
                         <button onClick={() => copyMessage(msg.content, i)} className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground px-2 py-1 rounded-md hover:bg-muted/60 transition-all">
                           {copiedIdx === i ? <Check className="w-3 h-3 text-green-500"/> : <Copy className="w-3 h-3"/>}
                           {copiedIdx === i ? "Copied" : "Copy all"}
+                        </button>
+                        <button onClick={() => openSave(msg.content, i)} className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground px-2 py-1 rounded-md hover:bg-muted/60 transition-all">
+                          <BookOpen className="w-3 h-3"/> Save
                         </button>
                       </div>
                     </div>
@@ -672,6 +757,13 @@ export default function CourseDetailPage() {
                   </div>
                 </div>
               )}
+              {/* A question whose answer never arrived */}
+              {!isStreaming && messages.at(-1)?.role === "user" && (
+                <div className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
+                  No answer yet
+                  <button onClick={tryAgain} className="px-2.5 py-1 rounded-full border border-border/60 hover:text-foreground hover:bg-muted/60 transition-all flex items-center gap-1"><RotateCcw className="w-2.5 h-2.5"/>Try again</button>
+                </div>
+              )}
               {/* Quiz loading indicator */}
               {quizLoading && (
                 <div className="flex items-center gap-2.5 px-3 py-3 rounded-xl animate-in fade-in duration-200" style={{ background: "hsl(256 90% 67% / 0.08)", border: "1px solid hsl(256 90% 67% / 0.25)" }}>
@@ -694,7 +786,13 @@ export default function CourseDetailPage() {
           )}
 
           {/* Empty state — mode-aware sample output preview */}
-          {messages.length === 0 && (
+          {messages.length === 0 && (isOpening || saved.isLoading) && (
+            <div className="px-4 py-6 space-y-3" aria-label="Opening your last chat">
+              <Skeleton className="h-10 w-2/3 ml-auto rounded-2xl"/>
+              <Skeleton className="h-28 w-5/6 rounded-2xl"/>
+            </div>
+          )}
+          {messages.length === 0 && !isOpening && !saved.isLoading && (
             <div className="px-4 py-6 space-y-3 animate-in fade-in duration-300">
               <p className="text-xs font-semibold text-muted-foreground px-1 uppercase tracking-widest">Preview</p>
 
@@ -1040,13 +1138,7 @@ export default function CourseDetailPage() {
                 )}
 
                 <div className="flex items-center justify-between gap-2">
-                  {messages.length > 0 ? (
-                    <button onClick={() => setMessages([])} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors">
-                      <RotateCcw className="w-3 h-3"/> Clear chat
-                    </button>
-                  ) : (
-                    <div />
-                  )}
+                  <div />
                   <div className="flex items-center gap-2">
                     {/* Scan (camera) */}
                     <button

@@ -9,6 +9,7 @@ import { requireAiQuota } from "../middlewares/aiQuotaMiddleware";
 import { AI_TEXT, AI_VISION } from "../lib/aiModels";
 import { markAiAnswered, type TokenUsage } from "../lib/aiUsage";
 import { buildCourseContext, hasNotes } from "../lib/courseContext";
+import { saveQuestion, type SavedQuestion } from "../lib/chats";
 import { prepareDraft, replyRules } from "../lib/draftRules";
 import {
   AnalyzePromptBody,
@@ -20,7 +21,11 @@ import {
 const CourseChatBody = z.object({
   courseId: z.number().optional().nullable(),
   currentWeek: z.string().optional().nullable(),
-  mode: z.string().optional(),
+  mode: z.string().max(40).optional(),
+  // Sent by app versions that show saved chats. Without `save` nothing is stored.
+  save: z.boolean().optional(),
+  chatId: z.number().int().positive().max(2_147_483_647).optional().nullable(),
+  retry: z.boolean().optional(),
   messages: z.array(z.object({
     role: z.enum(["user", "assistant"]),
     content: z.string(),
@@ -45,6 +50,8 @@ async function streamCompletion(
   res: import("express").Response,
   messages: { role: "system" | "user" | "assistant"; content: string }[],
   note = "",
+  /** Gets the whole answer, once it is complete. */
+  onAnswer?: (answer: string) => Promise<void>,
 ): Promise<void> {
   // Stop paying for tokens once the student leaves the screen.
   const abort = new AbortController();
@@ -64,16 +71,24 @@ async function streamCompletion(
     );
 
     let usage: TokenUsage = null;
+    let answer = "";
+    let complete = false;
     for await (const chunk of stream) {
       if (chunk.usage) usage = chunk.usage;
       const content = chunk.choices[0]?.delta?.content;
+      if (chunk.choices[0]?.finish_reason) complete = true;
       if (content) {
         // The note waits for the first words, so it never appears above a failed answer.
         res.write(`data: ${JSON.stringify({ content: note + content })}\n\n`);
+        answer += note + content;
         note = "";
       }
     }
     markAiAnswered(res.req, res, AI_TEXT.model, usage);
+    if (onAnswer && complete && answer) {
+      // The student already has the answer, so a failure here isn't shown as a failed answer.
+      await onAnswer(answer).catch((err) => res.req.log.error({ err }, "Saving the answer failed"));
+    }
   } catch (err) {
     if (abort.signal.aborted) return;
     res.req.log.error({ err }, "AI stream failed");
@@ -265,9 +280,21 @@ router.post("/ai/chat", async (req, res): Promise<void> => {
     return;
   }
 
-  setupSSE(res);
+  const { courseId, currentWeek, mode, save, chatId, retry } = parsed.data;
+  const question = parsed.data.messages.at(-1);
+  let saved: SavedQuestion | null = null;
+  if (save && courseId && question?.role === "user") {
+    try {
+      saved = await saveQuestion({ userId: req.clerkUserId!, courseId, chatId, text: question.content, mode, retry });
+    } catch (err) {
+      // Better an answer that isn't saved than no answer. The website tells the student.
+      req.log.error({ err }, "Saving the question failed");
+    }
+  }
 
-  const { courseId, currentWeek, mode } = parsed.data;
+  setupSSE(res);
+  if (saved) res.setHeader("X-Chat-Id", saved.chatId);
+
   const messages = recentMessages(parsed.data.messages);
   // A follow-up like "give me an example" only makes sense with the questions before it.
   const recentQuestions = messages.filter((m) => m.role === "user").slice(-3).map((m) => m.content).join(" ");
@@ -320,7 +347,7 @@ Keep it conversational. Don't over-explain. Don't lecture. Don't bullet-point un
     { role: "system", content: systemPrompt },
     ...messages.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
     ...(draft ? [draft.rules] : []),
-  ], draft?.note);
+  ], draft?.note, saved?.saveAnswer);
 });
 
 const ScanBody = z.object({

@@ -136,12 +136,12 @@ function TermsContent() {
 function PrivacyContent() {
   return (
     <>
-      <Text style={s.updated}>Last updated: December 14, 2026</Text>
+      <Text style={s.updated}>Last updated: December 31, 2026</Text>
 
       <Section title="1. Information We Collect">
         <P>We collect the following types of information when you use Kurspal:</P>
         <Li><Text style={s.bold}>Account information:</Text> Your email address, and your name and profile picture if you provide them or sign in with Google. Sign-in is handled by Clerk. We never see your password.</Li>
-        <Li><Text style={s.bold}>Course content:</Text> Courses, notes, syllabi, assignments, drafts and writing samples you add to Kurspal.</Li>
+        <Li><Text style={s.bold}>Course content:</Text> Courses, notes, syllabi, assignments, drafts and writing samples you add to Kurspal, and your chats in a course.</Li>
         <Li><Text style={s.bold}>Usage data:</Text> Which AI features you use, how often, and your daily count. We also store your time zone, so your daily limit resets at the right time.</Li>
         <Li><Text style={s.bold}>Subscription information:</Text> Your plan and its status. We don't receive your full card number.</Li>
         <Li><Text style={s.bold}>Technical information:</Text> Basic details such as your IP address and browser or device type, which our service providers receive when you connect.</Li>
@@ -186,7 +186,7 @@ function PrivacyContent() {
       </Section>
 
       <Section title="8. Data Retention">
-        <P>We keep your data while your account is active. You can delete your account in the phone app under Settings → Delete account, or by emailing admin@kurspal.com. The app deletes your account and course content right away. We complete email requests within 30 days. Deleting your account also cancels a subscription bought on our website. Payment companies may keep billing records as the law requires. Subscriptions bought through Apple or Google must be cancelled in your store settings.</P>
+        <P>We keep your data while your account is active. You can delete your account in the phone app under Settings → Delete account, or by emailing admin@kurspal.com. The app deletes your account, course content and saved chats right away. You can also delete a single chat under Past chats in a course on our website. We complete email requests within 30 days. Deleting your account also cancels a subscription bought on our website. Payment companies may keep billing records as the law requires. Subscriptions bought through Apple or Google must be cancelled in your store settings.</P>
       </Section>
 
       <Section title="9. Children's Privacy">

@@ -24,7 +24,8 @@ export function useSSE() {
   const [content, setContent] = useState("");
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const stream = useCallback(async (url: string, body: any) => {
+  /** `onResponse` runs once the server accepted the request, before the answer arrives. */
+  const stream = useCallback(async (url: string, body: any, onResponse?: (response: Response) => void) => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
@@ -47,6 +48,7 @@ export function useSSE() {
       if (!response.ok) throw await refusal(response);
       if (!response.body) throw new Error("No body");
 
+      onResponse?.(response);
       return await readAiAnswer(response.body, setContent);
     } catch (e: any) {
       if (e.name !== "AbortError") {

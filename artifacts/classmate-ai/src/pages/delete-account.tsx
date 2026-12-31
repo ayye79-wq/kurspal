@@ -75,6 +75,7 @@ export default function DeleteAccountPage() {
                 "Your account profile (name, email address)",
                 "All courses and course materials you uploaded",
                 "All assignments and AI-generated drafts",
+                "Your saved chats",
                 "Your tone profile and writing samples",
                 "Your AI usage history and session data",
                 "Subscription information stored by Kurspal",
