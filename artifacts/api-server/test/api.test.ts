@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
+import { readFileSync } from "node:fs";
 import { ai, fakeClerk, fakeOpenAI, fakeStripeClient, stripe } from "./helpers";
 
 vi.mock("@workspace/db", async () => (await import("./helpers")).createTestDb());
@@ -11,6 +12,7 @@ const { default: app } = await import("../src/app");
 const { db, aiUsageTable, usersTable, courseMaterialsTable } = await import("@workspace/db");
 const { getUsageToday, usageDate, FREE_DAILY_AI_LIMIT } = await import("../src/lib/premium");
 const { eq } = await import("drizzle-orm");
+const { htmlToText } = await import("../src/lib/readDocument");
 
 let n = 0;
 // A fresh Clerk user id per test keeps tests independent without resetting the database.
@@ -385,6 +387,47 @@ describe("document upload", () => {
     expect((await saveAgain()).body.id).toBe(uploaded.body.id);
     const list = await request(app).get(`/api/courses/${course.id}/materials`).set(as(alice));
     expect(list.body).toHaveLength(1);
+  });
+
+  // Files saved by Microsoft Word itself.
+  const wordFile = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
+  const docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+  it("reads a Word file, keeping lists and table rows together", async () => {
+    const alice = newUser();
+    const course = await createCourse(alice);
+    const res = await uploadFile(alice, course.id, wordFile("syllabus.docx"), "syllabus.docx", docx);
+    expect(res.status).toBe(201);
+    expect(res.body.content).toBe(
+      "Biology 101 Syllabus\n\nMitosis has four phases.\n\n- Bring a calculator\n- No late work\n\n" +
+      "Week | Topic | Due\n1 | Cells | Jan 12\n2 | DNA | Jan 19",
+    );
+  });
+
+  it("keeps a table cell with several lines in its row", () => {
+    expect(htmlToText(
+      '<table><tr><td colspan="2"><p>Week 1</p></td><td><p>Read ch. 1</p><ul><li>Quiz &amp; lab</li></ul></td></tr><tr><td></td><td><p>x &lt; 2</p></td></tr></table><p>End</p>',
+    ).trim()).toBe("Week 1 | Read ch. 1 Quiz & lab\n | x < 2\n\nEnd");
+  });
+
+  it("says why when a Word file can't be used", async () => {
+    const alice = newUser();
+    const course = await createCourse(alice);
+    const error = async (file: Buffer, name: string, type: string) => {
+      const res = await uploadFile(alice, course.id, file, name, type);
+      return `${res.status} ${res.body.error}`;
+    };
+    expect(await error(Buffer.from("d0cf11e0a1b11ae1", "hex"), "locked.docx", docx)).toMatch(/^422 .*locked with a password/);
+    expect(await error(wordFile("empty.docx"), "empty.docx", docx)).toMatch(/^422 No text/);
+    expect(await error(Buffer.from("nope"), "broken.docx", docx)).toMatch(/^422 Could not extract text from Word file/);
+    expect(await error(Buffer.from("nope"), "old.doc", "application/msword")).toMatch(/^415 .*Save it as \.docx or PDF/);
+    // A zip that claims its text unpacks to 100 MB.
+    const entry = Buffer.alloc(46);
+    entry.write("PK\x01\x02", "latin1");
+    entry.writeUInt32LE(100 * 1024 * 1024, 24);
+    entry.writeUInt16LE("word/document.xml".length, 28);
+    const bomb = Buffer.concat([Buffer.from("PK\x03\x04"), entry, Buffer.from("word/document.xml")]);
+    expect(await error(bomb, "bomb.docx", docx)).toMatch(/^422 .*too big to read/);
   });
 
   it("reads text files and drops characters the database refuses", async () => {

@@ -381,7 +381,12 @@ export default function CourseDetailPage() {
       const fd = new FormData();
       fd.append("title", matTitle); fd.append("materialType", matType); fd.append("file", uploadFile);
       const res = await fetch(`/api/courses/${courseId}/materials/upload`, { method: "POST", body: fd });
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        // The server says what's wrong with the file, e.g. that it is locked or scanned.
+        const { error } = await res.json().catch(() => ({})) as { error?: string };
+        toast({ title: "Upload failed", description: error, variant: "destructive" });
+        return;
+      }
       toast({ title: "Uploaded" });
       setMatOpen(false); resetMat();
       queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
@@ -1127,8 +1132,8 @@ export default function CourseDetailPage() {
                       <label htmlFor="file-up" className="border-2 border-dashed rounded-xl p-6 text-center cursor-pointer flex flex-col items-center gap-2 hover:border-primary/40 hover:bg-primary/5 transition-all">
                         <Upload className="w-6 h-6 text-muted-foreground"/>
                         <span className="text-sm font-medium">{uploadFile ? uploadFile.name : "Click to choose"}</span>
-                        <span className="text-xs text-muted-foreground">PDF, TXT, MD</span>
-                        <input id="file-up" type="file" accept=".pdf,.txt,.md" className="hidden" onChange={e => setUploadFile(e.target.files?.[0] || null)}/>
+                        <span className="text-xs text-muted-foreground">PDF, Word (.docx), TXT, MD</span>
+                        <input id="file-up" type="file" accept=".pdf,.docx,.txt,.md" className="hidden" onChange={e => setUploadFile(e.target.files?.[0] || null)}/>
                       </label>
                       <Button onClick={handleUpload} disabled={!matTitle || !uploadFile || isUploading} className="w-full">
                         {isUploading && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}Upload
@@ -1227,8 +1232,8 @@ export default function CourseDetailPage() {
                 <label htmlFor="file-up2" className="border-2 border-dashed rounded-xl p-6 text-center cursor-pointer flex flex-col items-center gap-2 hover:border-primary/40 hover:bg-primary/5 transition-all">
                   <Upload className="w-6 h-6 text-muted-foreground"/>
                   <span className="text-sm font-medium">{uploadFile ? uploadFile.name : "Click to choose"}</span>
-                  <span className="text-xs text-muted-foreground">PDF, TXT, MD</span>
-                  <input id="file-up2" type="file" accept=".pdf,.txt,.md" className="hidden" onChange={e => setUploadFile(e.target.files?.[0] || null)}/>
+                  <span className="text-xs text-muted-foreground">PDF, Word (.docx), TXT, MD</span>
+                  <input id="file-up2" type="file" accept=".pdf,.docx,.txt,.md" className="hidden" onChange={e => setUploadFile(e.target.files?.[0] || null)}/>
                 </label>
                 <Button onClick={handleUpload} disabled={!matTitle || !uploadFile || isUploading} className="w-full">
                   {isUploading && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}Upload
