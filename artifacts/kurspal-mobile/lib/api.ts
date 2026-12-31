@@ -13,6 +13,11 @@ export class AiLimitError extends Error {
   }
 }
 
+// The server refused with a reason the student can act on, such as a text that is too long.
+export class AiRefusedError extends Error {}
+
+export const failureText = (err: unknown) => (err instanceof AiRefusedError ? err.message : "Please try again.");
+
 // Native apps send no cookies, so every API call needs the Clerk session token.
 export async function authHeaders(getToken: GetToken): Promise<Record<string, string>> {
   const token = await getToken();
@@ -33,6 +38,11 @@ export async function postAi(path: string, body: object, getToken: GetToken) {
   if (resp.status === 429) {
     const data = (await resp.json().catch(() => ({}))) as { error?: string };
     throw new AiLimitError(data.error ?? "You've used today's free AI requests.");
+  }
+  if (resp.status === 409 || resp.status === 413 || resp.status === 503) {
+    const data = (await resp.json().catch(() => ({}))) as { error?: string; code?: string };
+    if (data.error && data.code) throw new AiRefusedError(data.error);
+    throw new Error("Something went wrong. Please try again.");
   }
   return resp;
 }

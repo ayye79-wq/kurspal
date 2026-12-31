@@ -6,7 +6,7 @@ import {
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
-import { AiLimitError, postAi, showLimitAlert } from "@/lib/api";
+import { AiLimitError, postAi, showLimitAlert, failureText } from "@/lib/api";
 import * as Haptics from "expo-haptics";
 import * as Clipboard from "expo-clipboard";
 import { useColors } from "@/hooks/useColors";
@@ -83,7 +83,7 @@ export default function WorkspaceScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
       if (err instanceof AiLimitError) showLimitAlert(err, router);
-      else Alert.alert("Couldn't analyze the prompt", "Please try again.");
+      else Alert.alert("Couldn't analyze the prompt", failureText(err));
       setStep("input");
     }
   };
@@ -104,7 +104,7 @@ export default function WorkspaceScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
       if (err instanceof AiLimitError) showLimitAlert(err, router);
-      else Alert.alert("Drafting failed", "Please try again.");
+      else Alert.alert("Drafting failed", failureText(err));
       setStep("analyzed");
     }
   };
@@ -125,7 +125,7 @@ export default function WorkspaceScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
       if (err instanceof AiLimitError) showLimitAlert(err, router);
-      else Alert.alert("Refinement failed", "Please try again.");
+      else Alert.alert("Refinement failed", failureText(err));
     } finally {
       setIsRefining(false);
     }
@@ -146,7 +146,7 @@ export default function WorkspaceScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
       if (err instanceof AiLimitError) showLimitAlert(err, router);
-      else Alert.alert("Reply failed", "Please try again.");
+      else Alert.alert("Reply failed", failureText(err));
     } finally {
       setIsReplying(false);
     }
