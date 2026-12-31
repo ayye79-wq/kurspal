@@ -419,7 +419,7 @@ describe("document upload", () => {
     };
     expect(await error(Buffer.from("d0cf11e0a1b11ae1", "hex"), "locked.docx", docx)).toMatch(/^422 .*locked with a password/);
     expect(await error(wordFile("empty.docx"), "empty.docx", docx)).toMatch(/^422 No text/);
-    expect(await error(Buffer.from("nope"), "broken.docx", docx)).toMatch(/^422 Could not extract text from Word file/);
+    expect(await error(Buffer.from("nope"), "broken.docx", docx)).toMatch(/^422 Could not extract text from this Word file/);
     expect(await error(Buffer.from("nope"), "old.doc", "application/msword")).toMatch(/^415 .*Save it as \.docx or PDF/);
     // A zip that claims its text unpacks to 100 MB.
     const entry = Buffer.alloc(46);
@@ -428,6 +428,58 @@ describe("document upload", () => {
     entry.writeUInt16LE("word/document.xml".length, 28);
     const bomb = Buffer.concat([Buffer.from("PK\x03\x04"), entry, Buffer.from("word/document.xml")]);
     expect(await error(bomb, "bomb.docx", docx)).toMatch(/^422 .*too big to read/);
+  });
+
+  it("reads PowerPoint and OpenDocument slides in the order they are shown, with notes", async () => {
+    const alice = newUser();
+    const course = await createCourse(alice);
+    // The type is wrong on purpose: phones don't always know it, so the name decides.
+    const pptx = await uploadFile(alice, course.id, wordFile("slides.pptx"), "slides.pptx", "application/octet-stream");
+    expect(pptx.body.content).toBe(
+      "Slide 1\nMoved to front\n\nSlide 2\nCell Division\nMitosis & meiosis\nFour phases < five\nNotes: This is on the exam.\n\n" +
+      "Slide 3\nSchedule\nWeek | Due\n1 | Jan 12",
+    );
+    const odp = await uploadFile(alice, course.id, wordFile("slides.odp"), "slides.odp", "application/pdf");
+    expect(odp.body.content.replace(/^- /gm, "")).toBe(pptx.body.content);
+  });
+
+  it("reads OpenDocument and Rich Text files", async () => {
+    const alice = newUser();
+    const course = await createCourse(alice);
+    const expected =
+      "Biology 101 Syllabus\nMitosis has four phases.\n- Bring a calculator\n- No late work\n" +
+      "Week | Topic | Due\n1 | Cells | Jan 12\n2 | DNA | Jan 19\nCafé “quote” α-helix {x} \\ end";
+    for (const name of ["syllabus.odt", "syllabus.rtf"]) {
+      const res = await uploadFile(alice, course.id, wordFile(name), name, "application/octet-stream");
+      expect(res.body.content.replace(/ +/g, " ")).toBe(expected);
+    }
+  });
+
+  it("reads spreadsheets saved as CSV, also when they aren't UTF-8", async () => {
+    const alice = newUser();
+    const course = await createCourse(alice);
+    const excel = "application/vnd.ms-excel";
+    const ansi = await uploadFile(alice, course.id, Buffer.from("Week,Café\r\n1,Jan 12", "latin1"), "a.csv", excel);
+    expect(ansi.body.content).toBe("Week,Café\r\n1,Jan 12");
+    const utf16 = await uploadFile(alice, course.id, Buffer.from("\ufeffWeek\tCafé", "utf16le"), "b.txt", "text/plain");
+    expect(utf16.body.content).toBe("Week\tCafé");
+  });
+
+  it("says what to do with files it can't read", async () => {
+    const alice = newUser();
+    const course = await createCourse(alice);
+    const error = async (name: string, type: string, file = Buffer.from("nope")) => {
+      const res = await uploadFile(alice, course.id, file, name, type);
+      return `${res.status} ${res.body.error}`;
+    };
+    expect(await error("a.ppt", "application/vnd.ms-powerpoint")).toMatch(/^415 .*Save it as \.pptx or PDF/);
+    expect(await error("a.xlsx", "application/octet-stream")).toMatch(/^415 .*Save it as CSV or PDF/);
+    expect(await error("a.zip", "application/zip")).toMatch(/^415 This kind of file/);
+    const old = Buffer.from("d0cf11e0a1b11ae1", "hex");
+    expect(await error("a.pptx", "application/octet-stream", old)).toMatch(/^422 This PowerPoint file is locked/);
+    expect(await error("a.pptx", "application/octet-stream")).toMatch(/^422 Could not extract text from this PowerPoint file/);
+    expect(await error("a.odt", "application/octet-stream", wordFile("empty.docx"))).toMatch(/^422 Could not extract/);
+    expect(await error("a.rtf", "application/rtf")).toMatch(/^422 Could not extract/);
   });
 
   it("reads text files and drops characters the database refuses", async () => {

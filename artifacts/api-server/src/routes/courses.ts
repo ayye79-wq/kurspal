@@ -11,14 +11,12 @@ import { openai } from "@workspace/integrations-openai-ai-server";
 import { AI_TEXT } from "../lib/aiModels";
 import { recordAiUsage } from "../lib/aiUsage";
 import { logger } from "../lib/logger";
-import { cleanText, readPdf, readWord, UnreadableDocument } from "../lib/readDocument";
+import { findFormat, UnreadableDocument } from "../lib/readDocument";
 import { z } from "zod";
 import { requireAuth } from "../middlewares/clerkAuthMiddleware";
 
 const router: IRouter = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
-
-const WORD_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 // Answers a refused file as JSON, which the apps show to the student.
 function receiveFile(req: Request, res: Response, next: NextFunction): void {
@@ -285,34 +283,25 @@ router.post("/courses/:id/materials/upload", requireAuth, receiveFile, async (re
     return;
   }
 
-  let content = "";
   const fileName = req.file.originalname;
-  const mimeType = req.file.mimetype;
-
-  const isPdf = mimeType === "application/pdf" || /\.pdf$/i.test(fileName);
-  const isWord = mimeType === WORD_MIME || /\.docx$/i.test(fileName);
-  if (isPdf || isWord) {
-    try {
-      content = await (isPdf ? readPdf : readWord)(req.file.buffer);
-    } catch (err) {
-      req.log.warn({ err }, "Document parse failed");
-      const kind = isPdf ? "PDF" : "Word file";
-      res.status(422).json({ error: err instanceof UnreadableDocument ? err.message : `Could not extract text from ${kind}` });
-      return;
-    }
-  } else if (mimeType === "application/msword" || /\.doc$/i.test(fileName)) {
-    res.status(415).json({ error: "This is an older Word file (.doc). Save it as .docx or PDF and try again." });
+  const format = findFormat(fileName, req.file.mimetype);
+  if (typeof format === "string") {
+    res.status(415).json({ error: format });
     return;
-  } else if (/\.(txt|md|markdown)$/i.test(fileName) || mimeType.startsWith("text/")) {
-    content = cleanText(req.file.buffer.toString("utf-8"));
-  } else {
-    res.status(415).json({ error: "Only PDF, Word (.docx), .txt and .md files are supported" });
+  }
+
+  let content = "";
+  try {
+    content = await format.read(req.file.buffer);
+  } catch (err) {
+    req.log.warn({ err }, "Document parse failed");
+    res.status(422).json({ error: err instanceof UnreadableDocument ? err.message : `Could not extract text from this ${format.name}` });
     return;
   }
 
   if (!content) {
     res.status(422).json({
-      error: isPdf
+      error: format.name === "PDF"
         ? "This PDF has no text in it, only pictures of pages. Take a photo of the pages with Scan instead."
         : "No text content could be extracted from the file",
     });

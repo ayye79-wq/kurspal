@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
+import { DOCUMENT_TYPES } from "@/lib/documentTypes";
 import { fetch } from "expo/fetch";
 import { API_BASE_URL } from "@/lib/config";
 import { AiLimitError, authHeaders, postAi, showLimitAlert } from "@/lib/api";
@@ -237,7 +238,7 @@ export default function CoursesScreen() {
 
   const handlePdfUpload = async () => {
     const result = await DocumentPicker.getDocumentAsync({
-      type: ["application/pdf", "text/plain", "text/markdown"],
+      type: DOCUMENT_TYPES,
       copyToCacheDirectory: true,
     });
     if (result.canceled || !result.assets?.[0]) return;
@@ -247,7 +248,7 @@ export default function CoursesScreen() {
     closeAddSheet();
     try {
       const formData = new FormData();
-      formData.append("file", { uri: asset.uri, type: asset.mimeType ?? "application/pdf", name: asset.name } as any);
+      formData.append("file", { uri: asset.uri, type: asset.mimeType ?? "application/octet-stream", name: asset.name } as any);
       formData.append("title", title);
       formData.append("materialType", "pdf");
       const resp = await fetch(`${API_BASE_URL}/api/courses/${addSheetCourseId}/materials/upload`, {
@@ -554,8 +555,8 @@ export default function CoursesScreen() {
                 <Feather name="upload" size={20} color="#4ade80" />
               </View>
               <View style={s.uploadOptionText}>
-                <Text style={s.uploadOptionLabel}>Upload PDF or file</Text>
-                <Text style={s.uploadOptionSub}>PDF, txt, or markdown</Text>
+                <Text style={s.uploadOptionLabel}>Upload a file</Text>
+                <Text style={s.uploadOptionSub}>PDF, Word, PowerPoint and more</Text>
               </View>
               <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
             </TouchableOpacity>

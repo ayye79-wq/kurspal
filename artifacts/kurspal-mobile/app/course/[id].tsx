@@ -15,6 +15,7 @@ import * as Haptics from "expo-haptics";
 import * as Clipboard from "expo-clipboard";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
+import { DOCUMENT_TYPES } from "@/lib/documentTypes";
 import { useColors } from "@/hooks/useColors";
 import {
   useGetCourse,
@@ -362,7 +363,7 @@ export default function CourseDetailScreen() {
 
   const handlePdfUpload = async () => {
     const result = await DocumentPicker.getDocumentAsync({
-      type: ["application/pdf", "text/plain", "text/markdown"],
+      type: DOCUMENT_TYPES,
       copyToCacheDirectory: true,
     });
     if (result.canceled || !result.assets?.[0]) return;
@@ -371,7 +372,7 @@ export default function CourseDetailScreen() {
     setScanning(true);
     try {
       const formData = new FormData();
-      formData.append("file", { uri: asset.uri, type: asset.mimeType ?? "application/pdf", name: asset.name } as any);
+      formData.append("file", { uri: asset.uri, type: asset.mimeType ?? "application/octet-stream", name: asset.name } as any);
       formData.append("title", title);
       formData.append("materialType", "pdf");
       const resp = await fetch(`${API_BASE_URL}/api/courses/${courseId}/materials/upload`, {
@@ -697,8 +698,8 @@ export default function CourseDetailScreen() {
                   <View style={[s.addOptionIcon, { backgroundColor: "#dc262620" }]}>
                     <Feather name="file-text" size={18} color="#dc2626" />
                   </View>
-                  <Text style={s.addOptionTitle}>PDF</Text>
-                  <Text style={s.addOptionSub}>PDF / txt file</Text>
+                  <Text style={s.addOptionTitle}>File</Text>
+                  <Text style={s.addOptionSub}>PDF, Word, slides</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={s.addOptionBtn} onPress={handleUpload}>
                   <View style={[s.addOptionIcon, { backgroundColor: "#c07d5c20" }]}>
