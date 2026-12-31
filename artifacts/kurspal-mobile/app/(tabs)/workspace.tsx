@@ -14,6 +14,7 @@ import { useRouter } from "expo-router";
 import { useAuth } from "@clerk/expo";
 import {
   useListCourses,
+  readAiAnswer,
   useGetToneProfile,
   getGetToneProfileQueryKey,
   useCreateAssignment,
@@ -65,23 +66,8 @@ export default function WorkspaceScreen() {
   const streamToState = async (url: string, body: object, setter: (v: string) => void) => {
     const resp = await postAi(url, body, getToken);
     if (!resp.ok) throw new Error("Something went wrong. Please try again.");
-    const reader = resp.body?.getReader();
-    if (!reader) throw new Error("No reader");
-    const dec = new TextDecoder();
-    let out = "";
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = dec.decode(value, { stream: true });
-      for (const line of chunk.split("\n")) {
-        if (!line.startsWith("data: ")) continue;
-        let parsed: { content?: string; error?: string };
-        try { parsed = JSON.parse(line.slice(6)); } catch { continue; }
-        if (parsed.error) throw new Error(parsed.error);
-        if (parsed.content) { out += parsed.content; setter(out); }
-      }
-    }
-    return out;
+    if (!resp.body) throw new Error("No reader");
+    return readAiAnswer(resp.body, setter);
   };
 
   const handleAnalyze = async () => {
