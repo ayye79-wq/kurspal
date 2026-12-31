@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useColors } from "@/hooks/useColors";
-import { useSubscription } from "@/lib/revenuecat";
+import { hasPremiumEntitlement, useSubscription } from "@/lib/revenuecat";
 import { useAuth } from "@clerk/expo";
 import { hasPremium } from "@/lib/api";
 
@@ -87,12 +87,16 @@ export default function PaywallScreen() {
 
   const handleRestore = async () => {
     try {
-      await restore();
+      const info = await restore();
+      if (!hasPremiumEntitlement(info)) {
+        Alert.alert("Nothing to restore", "No active Premium purchase was found for this store account.");
+        return;
+      }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert("Restored", "Your purchases have been restored.");
       router.back();
     } catch {
-      Alert.alert("Error", "Could not restore purchases.");
+      Alert.alert("Couldn't restore purchases", "Check your connection and try again.");
     }
   };
 

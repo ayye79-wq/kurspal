@@ -1,6 +1,6 @@
 import React, { createContext, useContext } from "react";
 import { Platform } from "react-native";
-import Purchases from "react-native-purchases";
+import Purchases, { type CustomerInfo } from "react-native-purchases";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 const REVENUECAT_IOS_API_KEY = "appl_LQKiXxwmCaEVxgVqOhiVmULcmyA";
@@ -8,6 +8,10 @@ const REVENUECAT_IOS_API_KEY = "appl_LQKiXxwmCaEVxgVqOhiVmULcmyA";
 const REVENUECAT_ANDROID_API_KEY = "goog_yVntSZgJgiAhnpJpYiirpTtehxW";
 
 export const REVENUECAT_ENTITLEMENT_IDENTIFIER = "premium";
+
+/** Restoring succeeds even when the store found nothing, so callers must check what came back. */
+export const hasPremiumEntitlement = (info: CustomerInfo | undefined) =>
+  info?.entitlements.active?.[REVENUECAT_ENTITLEMENT_IDENTIFIER] !== undefined;
 
 function getRevenueCatApiKey(): string | null {
   if (Platform.OS === "web") return null;

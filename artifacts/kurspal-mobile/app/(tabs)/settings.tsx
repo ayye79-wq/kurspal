@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useColors } from "@/hooks/useColors";
-import { useSubscription } from "@/lib/revenuecat";
+import { hasPremiumEntitlement, useSubscription } from "@/lib/revenuecat";
 import { useGetToneProfile, getGetToneProfileQueryKey } from "@workspace/api-client-react";
 import { useAuth } from "@clerk/expo";
 import { useQuery } from "@tanstack/react-query";
@@ -38,7 +38,11 @@ export default function SettingsScreen() {
 
   const handleRestore = async () => {
     try {
-      await restore();
+      const info = await restore();
+      if (!hasPremiumEntitlement(info)) {
+        Alert.alert("Nothing to restore", "No active Premium purchase was found for this store account.");
+        return;
+      }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (isSubscribed) {
         Alert.alert("Already active", "Your Kurspal Premium subscription is already active.");
@@ -46,7 +50,7 @@ export default function SettingsScreen() {
         Alert.alert("Restored", "Your purchases have been restored.");
       }
     } catch {
-      Alert.alert("Nothing to restore", "No previous purchases were found for this account.");
+      Alert.alert("Couldn't restore purchases", "Check your connection and try again.");
     }
   };
 

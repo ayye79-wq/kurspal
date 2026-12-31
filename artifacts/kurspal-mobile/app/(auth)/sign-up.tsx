@@ -30,6 +30,7 @@ export default function SignUpScreen() {
   const [pendingVerification, setPendingVerification] = useState(false);
   const [loading, setLoading] = useState(false);
   const [generalError, setGeneralError] = useState("");
+  const [codeResent, setCodeResent] = useState(false);
 
   const isFetching = fetchStatus === "fetching";
 
@@ -54,6 +55,21 @@ export default function SignUpScreen() {
       setPendingVerification(true);
     } catch (e: any) {
       setGeneralError(errorText(e, "Sign-up failed. Check your connection and try again."));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    setLoading(true);
+    setGeneralError("");
+    setCodeResent(false);
+    try {
+      const { error: sendError } = await signUp.verifications.sendEmailCode();
+      if (sendError) setGeneralError(errorText(sendError, "Couldn't send a new code."));
+      else setCodeResent(true);
+    } catch (e: any) {
+      setGeneralError(errorText(e, "Couldn't send a new code. Check your connection and try again."));
     } finally {
       setLoading(false);
     }
@@ -126,10 +142,11 @@ export default function SignUpScreen() {
           )}
         </TouchableOpacity>
         <TouchableOpacity
-          onPress={() => (signUp as any).prepareEmailAddressVerification({ strategy: "email_code" })}
+          onPress={handleResend}
+          disabled={loading || isFetching}
           style={s.linkBtn}
         >
-          <Text style={s.linkText}>Resend code</Text>
+          <Text style={s.linkText}>{codeResent ? "New code sent. Send another?" : "Resend code"}</Text>
         </TouchableOpacity>
       </View>
     );
