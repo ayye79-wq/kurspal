@@ -4,6 +4,7 @@ import { z } from "zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { db, toneProfilesTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/clerkAuthMiddleware";
+import { limitRequestRate, limitTextLength, recentMessages } from "../middlewares/aiGuards";
 import { requireAiQuota } from "../middlewares/aiQuotaMiddleware";
 import { AI_TEXT, AI_VISION } from "../lib/aiModels";
 import { markAiAnswered, type TokenUsage } from "../lib/aiUsage";
@@ -32,7 +33,7 @@ const CourseConceptsBody = z.object({
 
 const router: IRouter = Router();
 // Scoped to /ai so routers mounted after this one (e.g. public Stripe routes) stay reachable.
-router.use("/ai", requireAuth, requireAiQuota);
+router.use("/ai", requireAuth, limitTextLength, limitRequestRate, requireAiQuota);
 
 function setupSSE(res: import("express").Response): void {
   res.setHeader("Content-Type", "text/event-stream");
@@ -266,7 +267,8 @@ router.post("/ai/chat", async (req, res): Promise<void> => {
 
   setupSSE(res);
 
-  const { courseId, currentWeek, messages, mode } = parsed.data;
+  const { courseId, currentWeek, mode } = parsed.data;
+  const messages = recentMessages(parsed.data.messages);
   // A follow-up like "give me an example" only makes sense with the questions before it.
   const recentQuestions = messages.filter((m) => m.role === "user").slice(-3).map((m) => m.content).join(" ");
   const courseContext = await buildCourseContext(req.clerkUserId!, courseId, recentQuestions);

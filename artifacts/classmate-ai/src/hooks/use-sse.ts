@@ -8,6 +8,17 @@ export class DailyLimitError extends Error {
   }
 }
 
+/** The server refused with a reason the student can act on, such as a text that is too long. */
+export class RefusedError extends Error {}
+
+export async function refusal(response: Response): Promise<Error> {
+  const { error, code } = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
+  return error && code ? new RefusedError(error) : new Error("Request failed");
+}
+
+/** Text to show under "Something went wrong", when the server gave a reason. */
+export const reasonOf = (e: unknown) => (e instanceof RefusedError ? e.message : undefined);
+
 export function useSSE() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [content, setContent] = useState("");
@@ -33,7 +44,7 @@ export function useSSE() {
 
       if (response.status === 429) throw new DailyLimitError();
       if (response.status === 401) throw new Error("UNAUTHENTICATED");
-      if (!response.ok) throw new Error("Stream failed");
+      if (!response.ok) throw await refusal(response);
       if (!response.body) throw new Error("No body");
 
       return await readAiAnswer(response.body, setContent);

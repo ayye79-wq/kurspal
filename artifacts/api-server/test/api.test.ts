@@ -13,6 +13,8 @@ const { db, aiUsageTable, usersTable, courseMaterialsTable, toneProfilesTable } 
 const { getUsageToday, hasActivePremium, usageDate, FREE_DAILY_AI_LIMIT } = await import("../src/lib/premium");
 const { eq } = await import("drizzle-orm");
 const { chooseText, MAX_MATERIAL_CHARS } = await import("../src/lib/courseContext");
+const { MAX_REQUESTS } = await import("../src/middlewares/aiGuards");
+const { DAILY_CEILING } = await import("../src/lib/aiUsage");
 const { readAiAnswer } = await import("../../../lib/api-client-react/src/sse");
 const { htmlToText } = await import("../src/lib/readDocument");
 
@@ -677,5 +679,79 @@ describe("subscribing on the website", () => {
     expect((await subscribe(student)).status).toBe(409);
     await db.update(usersTable).set({ premiumExpiresAt: new Date(Date.now() - 1000) }).where(eq(usersTable.id, student));
     expect((await subscribe(student)).status).toBe(200);
+  });
+});
+
+describe("AI cost limits", () => {
+  const ask = (userId: string, body: object) => request(app).post("/api/ai/chat").set(as(userId)).send(body);
+  const usedToday = (userId: string, feature: string, total: number) =>
+    db.insert(aiUsageTable).values(Array.from({ length: total }, () => ({ userId, feature, model: "test" })));
+
+  it("refuses a text that is too long, with a reason, and doesn't count it", async () => {
+    const student = newUser();
+    const res = await ask(student, { messages: [{ role: "user", content: "a".repeat(40_001) }] });
+    expect(res.status).toBe(413);
+    expect(res.body.error).toContain("too long");
+    expect((await request(app).post("/api/ai/draft").set(as(student)).send({ prompt: "a".repeat(40_001) })).status).toBe(413);
+    expect(ai.calls).toHaveLength(0);
+    expect((await ask(student, { messages: [{ role: "user", content: "a".repeat(39_000) }] })).status).toBe(200);
+  });
+
+  it("sends only the recent part of a very long chat", async () => {
+    const messages = Array.from({ length: 41 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `M${i}. ${"x".repeat(5000)}` }));
+    expect((await ask(newUser(), { messages })).status).toBe(200);
+    const sent = ai.calls.at(-1)!.map((m) => String(m.content));
+    expect(sent.at(-1)).toMatch(/^M40\./);
+    expect(sent.some((c) => c.startsWith("M0."))).toBe(false);
+    expect(sent.slice(1).join("").length).toBeLessThanOrEqual(60_000);
+  });
+
+  it("answers only as many requests as are left when many arrive together", async () => {
+    const student = newUser();
+    const { dailyUsageTable } = await import("@workspace/db");
+    await db.insert(usersTable).values({ id: student });
+    await db.insert(dailyUsageTable).values({ userId: student, usageDate: usageDate("America/Chicago"), count: FREE_DAILY_AI_LIMIT - 1 });
+    ai.delay = 150;
+    const statuses = (await Promise.all(Array.from({ length: 8 }, () => chat(student)))).map((r) => r.status);
+    ai.delay = 0;
+    expect(statuses.filter((s) => s === 200)).toHaveLength(1);
+    expect(statuses.filter((s) => s === 409)).toHaveLength(7);
+    await vi.waitFor(async () => expect((await chat(student)).status).toBe(429));
+  });
+
+  it("stops a script, also on Premium", async () => {
+    const student = newUser();
+    await db.insert(usersTable).values({ id: student, isPremium: true });
+    for (let i = 0; i < MAX_REQUESTS; i++) expect((await chat(student)).status).toBe(200);
+    expect((await chat(student)).status).toBe(503);
+    expect((await chat(newUser())).status).toBe(200);
+  });
+
+  it("keeps saving files after the daily number of summaries, without calling the AI", async () => {
+    const student = newUser();
+    const course = await createCourse(student);
+    await usedToday(student, "material-summary", DAILY_CEILING["material-summary"]);
+    ai.calls = [];
+    const res = await request(app).post(`/api/courses/${course.id}/materials`).set(as(student)).send({ title: "Notes", materialType: "notes", content: "Cells" });
+    expect(res.status).toBe(201);
+    expect(res.body.summary).toBeNull();
+    expect(ai.calls).toHaveLength(0);
+  });
+
+  it("limits writing style updates per day, and keeps the saved style", async () => {
+    const student = newUser();
+    const save = (writingSample: string) => request(app).post("/api/tone-profile").set(as(student)).send({ writingSample });
+    expect((await save("First sample")).status).toBe(200);
+    await usedToday(student, "tone-profile", DAILY_CEILING["tone-profile"]);
+    expect((await save("Second sample")).status).toBe(409);
+    expect((await request(app).get("/api/tone-profile").set(as(student))).body.writingSample).toBe("First sample");
+  });
+
+  it("limits the demo per visitor, also with a made-up address", async () => {
+    const demo = (visitor: string, fake: string) =>
+      request(app).post("/api/ai/demo").set({ "cf-connecting-ip": visitor, "x-forwarded-for": `${fake}, ${visitor}` }).send({ prompt: "Hi" });
+    for (let i = 0; i < 5; i++) expect((await demo("203.0.113.1", `1.1.1.${i}`)).status).toBe(200);
+    expect((await demo("203.0.113.1", "1.1.1.99")).status).toBe(429);
+    expect((await demo("203.0.113.2", "1.1.1.99")).status).toBe(200);
   });
 });

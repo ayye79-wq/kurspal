@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { and, count, eq, gt } from "drizzle-orm";
 import { db, aiUsageTable } from "@workspace/db";
 import { logger } from "./logger";
 import { track } from "./analytics";
@@ -51,4 +52,16 @@ export function recordAiUsage(opts: {
 export function markAiAnswered(req: Request, res: Response, model: string, usage: TokenUsage): void {
   res.locals.aiAnswered = true;
   recordAiUsage({ userId: req.clerkUserId, feature: featureFromPath(req.path), model, usage });
+}
+
+// AI work that doesn't use up a student's daily requests still has a daily ceiling per account.
+export const DAILY_CEILING = { "material-summary": 40, "tone-profile": 10 } as const;
+
+export async function underDailyCeiling(userId: string, feature: keyof typeof DAILY_CEILING): Promise<boolean> {
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const [row] = await db
+    .select({ total: count() })
+    .from(aiUsageTable)
+    .where(and(eq(aiUsageTable.userId, userId), eq(aiUsageTable.feature, feature), gt(aiUsageTable.createdAt, dayAgo)));
+  return row.total < DAILY_CEILING[feature];
 }

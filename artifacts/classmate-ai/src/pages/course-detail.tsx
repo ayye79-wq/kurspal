@@ -8,7 +8,7 @@ import {
   useSaveDraft,
   getGetCourseQueryKey,
 } from "@workspace/api-client-react";
-import { useSSE, DailyLimitError } from "@/hooks/use-sse";
+import { useSSE, DailyLimitError, reasonOf, refusal } from "@/hooks/use-sse";
 import { PaywallModal, type PaywallFeature } from "@/components/paywall-modal";
 import { useProgress } from "@/hooks/use-progress";
 import { ExplainOutput } from "@/components/explain-output";
@@ -156,7 +156,7 @@ export default function CourseDetailPage() {
           body: JSON.stringify({ imageBase64, mimeType }),
         });
         if (res.status === 429) throw new DailyLimitError();
-        if (!res.ok) throw new Error("scan failed");
+        if (!res.ok) throw await refusal(res);
         const { text } = await res.json();
         setScanPages(prev => {
           const updated = [...prev, { preview: dataUrl, text }];
@@ -169,7 +169,7 @@ export default function CourseDetailPage() {
         });
       } catch (e) {
         if (limitHit(e)) { if (scanPages.length === 0) closeScan(); return; }
-        toast({ title: "Couldn't read the image", description: "Try a clearer photo", variant: "destructive" });
+        toast({ title: "Couldn't read the image", description: reasonOf(e) ?? "Try a clearer photo", variant: "destructive" });
         if (scanPages.length === 0) closeScan();
       } finally {
         setIsScanning(false);
@@ -221,7 +221,7 @@ export default function CourseDetailPage() {
       trackSession();
     } catch (e: any) {
       if (e?.name !== "AbortError" && !limitHit(e)) {
-        toast({ title: "Something went wrong", variant: "destructive" });
+        toast({ title: "Something went wrong", description: reasonOf(e), variant: "destructive" });
       }
     }
   };
@@ -256,7 +256,7 @@ export default function CourseDetailPage() {
       setMessages([...newMessages, { role: "assistant", content: reply }]);
       trackSession();
     } catch (e) {
-      if (!limitHit(e)) toast({ title: "Something went wrong", variant: "destructive" });
+      if (!limitHit(e)) toast({ title: "Something went wrong", description: reasonOf(e), variant: "destructive" });
     }
   };
 
@@ -278,12 +278,12 @@ export default function CourseDetailPage() {
         body: JSON.stringify({ content, courseId }),
       });
       if (res.status === 429) throw new DailyLimitError();
-      if (!res.ok) throw new Error("quiz failed");
+      if (!res.ok) throw await refusal(res);
       const data = await res.json();
       setQuizData(data.questions ?? []);
     } catch (e) {
       if (limitHit(e)) return;
-      toast({ title: "Couldn't generate quiz", description: "Try again in a moment", variant: "destructive" });
+      toast({ title: "Couldn't generate quiz", description: reasonOf(e) ?? "Try again in a moment", variant: "destructive" });
     } finally {
       setQuizLoading(false);
     }
@@ -304,7 +304,7 @@ export default function CourseDetailPage() {
       });
       setMessages([...newMessages, { role: "assistant", content: reply }]);
     } catch (e) {
-      if (!limitHit(e)) toast({ title: "Something went wrong", variant: "destructive" });
+      if (!limitHit(e)) toast({ title: "Something went wrong", description: reasonOf(e), variant: "destructive" });
     }
   };
 
@@ -323,7 +323,7 @@ export default function CourseDetailPage() {
       });
       setMessages([...newMessages, { role: "assistant", content: reply }]);
     } catch (e) {
-      if (!limitHit(e)) toast({ title: "Something went wrong", variant: "destructive" });
+      if (!limitHit(e)) toast({ title: "Something went wrong", description: reasonOf(e), variant: "destructive" });
     }
   };
 

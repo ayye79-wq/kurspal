@@ -23,6 +23,8 @@ export async function createTestDb() {
 // What the mocked OpenAI client does next: answer, or fail.
 export const ai = {
   fail: false,
+  // Milliseconds an answer takes.
+  delay: 0,
   // Answer to "does this prompt ask for the student's own story?"
   ownStory: false,
   // Every message list sent to OpenAI, so tests can check what context a request got.
@@ -30,6 +32,7 @@ export const ai = {
 };
 
 async function* fakeStream() {
+  if (ai.delay) await new Promise((r) => setTimeout(r, ai.delay));
   yield { choices: [{ delta: { content: "Here is an answer." } }], usage: null };
   yield { choices: [], usage: { prompt_tokens: 120, completion_tokens: 30 } };
 }

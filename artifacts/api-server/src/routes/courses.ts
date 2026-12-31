@@ -9,7 +9,7 @@ import {
 } from "@workspace/api-zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { AI_TEXT } from "../lib/aiModels";
-import { recordAiUsage } from "../lib/aiUsage";
+import { recordAiUsage, underDailyCeiling } from "../lib/aiUsage";
 import { logger } from "../lib/logger";
 import { findFormat, UnreadableDocument } from "../lib/readDocument";
 import { z } from "zod";
@@ -48,6 +48,8 @@ async function findJustUploaded(courseId: number, title: string, content: string
 
 async function autoSummarizeMaterial(userId: string, title: string, content: string): Promise<string | null> {
   try {
+    // The file is saved either way; after very many in a day it just has no one-line summary.
+    if (!(await underDailyCeiling(userId, "material-summary"))) return null;
     const excerpt = content.slice(0, 3000);
     const response = await openai.chat.completions.create({
       ...AI_TEXT,
