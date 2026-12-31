@@ -143,7 +143,7 @@ function SidebarContent({
         <p className="px-2 py-1.5 text-sm" style={{ color: "hsl(220 12% 76%)" }}>No courses yet</p>
       )}
 
-      <Link href="/courses" className="contents" onClick={onNavigate}>
+      <Link href="/courses?new=1" className="contents" onClick={onNavigate}>
         <button className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors text-left text-xs font-medium mt-1 w-full" style={{ color: "hsl(220 12% 78%)" }}
           onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 20% 88%)"; (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.04)"; }}
           onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 10% 72%)"; (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}

@@ -410,7 +410,7 @@ export default function Workspace() {
                       <DialogTitle>Save this discussion</DialogTitle>
                       <DialogDescription>Give it a name to find it later under All Discussions.</DialogDescription>
                     </DialogHeader>
-                    <div className="py-4 space-y-2">
+                    <div className="px-6 py-5 space-y-2">
                       <Label>Title</Label>
                       <Input
                         placeholder="e.g. Week 3 Discussion"

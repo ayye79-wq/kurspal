@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useListCourses, useCreateCourse, useDeleteCourse, getListCoursesQueryKey, useGetToneProfile } from "@workspace/api-client-react";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -79,6 +79,14 @@ export default function CoursesPage() {
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newCourse, setNewCourse] = useState({ name: "", instructor: "", term: "", description: "", color: "#7c5cfc" });
+
+  // "Add course" in the sidebar links here with ?new=1, also when this page is already open.
+  const wantsNewCourse = new URLSearchParams(useSearch()).has("new");
+  useEffect(() => {
+    if (!wantsNewCourse) return;
+    setIsCreateOpen(true);
+    setLocation("/courses", { replace: true });
+  }, [wantsNewCourse, setLocation]);
 
   const [pickerMode, setPickerMode] = useState<HeroMode | null>(null);
   const pickerRef = useRef<HTMLDivElement>(null);

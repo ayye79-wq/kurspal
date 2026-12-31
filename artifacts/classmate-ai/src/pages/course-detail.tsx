@@ -31,8 +31,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
-  DialogHeader, DialogTitle, DialogTrigger,
-} from "@/components/ui/dialog";
+  DialogHeader, DialogTitle, } from "@/components/ui/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
@@ -359,6 +358,11 @@ export default function CourseDetailPage() {
   const [isUploading, setIsUploading] = useState(false);
 
   const resetMat = () => { setMatTitle(""); setMatType("syllabus"); setMatContent(""); setUploadFile(null); };
+
+  const chooseFile = (file: File | null) => {
+    setUploadFile(file);
+    if (file && !matTitle) setMatTitle(file.name.replace(/\.[^.]+$/, ""));
+  };
 
   const hasSyllabus = (course?.materials ?? []).some(m => m.materialType === "syllabus");
 
@@ -1091,58 +1095,9 @@ export default function CourseDetailPage() {
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Uploaded Materials</p>
-            <Dialog open={matOpen} onOpenChange={setMatOpen}>
-              <DialogTrigger asChild>
-                <button className="text-xs text-primary hover:underline flex items-center gap-1">
-                  <Plus className="w-3 h-3"/> Add more
-                </button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[480px]">
-                <DialogHeader>
-                  <DialogTitle>Add Course Material</DialogTitle>
-                  <DialogDescription>Your classmate reads this and uses it to give you class-specific answers.</DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 py-4">
-                  <div className="space-y-2">
-                    <Label>Title</Label>
-                    <Input placeholder="e.g. Week 3 Lecture Notes" value={matTitle} onChange={e => setMatTitle(e.target.value)} autoFocus/>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Type</Label>
-                    <Select value={matType} onValueChange={setMatType}>
-                      <SelectTrigger><SelectValue/></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="syllabus">Syllabus</SelectItem>
-                        <SelectItem value="lecture_notes">Lecture Notes</SelectItem>
-                        <SelectItem value="reading">Reading / Article</SelectItem>
-                        <SelectItem value="assignment_instructions">Rubric</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Tabs defaultValue="paste" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2"><TabsTrigger value="paste">Paste Text</TabsTrigger><TabsTrigger value="upload">Upload File</TabsTrigger></TabsList>
-                    <TabsContent value="paste" className="space-y-4 pt-4">
-                      <Textarea placeholder="Paste your content here…" value={matContent} onChange={e => setMatContent(e.target.value)} className="min-h-[140px]"/>
-                      <Button onClick={handleAddText} disabled={!matTitle || !matContent || addMaterial.isPending} className="w-full">
-                        {addMaterial.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}Save
-                      </Button>
-                    </TabsContent>
-                    <TabsContent value="upload" className="space-y-4 pt-4">
-                      <label htmlFor="file-up" className="border-2 border-dashed rounded-xl p-6 text-center cursor-pointer flex flex-col items-center gap-2 hover:border-primary/40 hover:bg-primary/5 transition-all">
-                        <Upload className="w-6 h-6 text-muted-foreground"/>
-                        <span className="text-sm font-medium">{uploadFile ? uploadFile.name : "Click to choose"}</span>
-                        <span className="text-xs text-muted-foreground">PDF, Word, PowerPoint, RTF, ODT, CSV, TXT</span>
-                        <input id="file-up" type="file" accept=".pdf,.docx,.pptx,.odt,.odp,.rtf,.csv,.txt,.md" className="hidden" onChange={e => setUploadFile(e.target.files?.[0] || null)}/>
-                      </label>
-                      <Button onClick={handleUpload} disabled={!matTitle || !uploadFile || isUploading} className="w-full">
-                        {isUploading && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}Upload
-                      </Button>
-                    </TabsContent>
-                  </Tabs>
-                </div>
-              </DialogContent>
-            </Dialog>
+            <button onClick={() => setMatOpen(true)} className="text-xs text-primary hover:underline flex items-center gap-1">
+              <Plus className="w-3 h-3"/> Add more
+            </button>
           </div>
           <div className="space-y-2">
             {(course.materials ?? []).map(mat => (
@@ -1195,17 +1150,17 @@ export default function CourseDetailPage() {
         </div>
       )}
 
-      {/* Material upload dialog (opened from syllabus nudge) */}
+      {/* Add material dialog (opened from the syllabus nudge and "Add more") */}
       <Dialog open={matOpen} onOpenChange={setMatOpen}>
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
             <DialogTitle>Add Course Material</DialogTitle>
             <DialogDescription>Your classmate reads this and uses it to give you class-specific answers.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
+          <div className="space-y-4 px-6 py-5">
             <div className="space-y-2">
               <Label>Title</Label>
-              <Input placeholder="e.g. Course Syllabus" value={matTitle} onChange={e => setMatTitle(e.target.value)} autoFocus/>
+              <Input placeholder="e.g. Week 3 Lecture Notes" value={matTitle} onChange={e => setMatTitle(e.target.value)} autoFocus/>
             </div>
             <div className="space-y-2">
               <Label>Type</Label>
@@ -1225,18 +1180,20 @@ export default function CourseDetailPage() {
               <TabsContent value="paste" className="space-y-4 pt-4">
                 <Textarea placeholder="Paste your content here…" value={matContent} onChange={e => setMatContent(e.target.value)} className="min-h-[140px]"/>
                 <Button onClick={handleAddText} disabled={!matTitle || !matContent || addMaterial.isPending} className="w-full">
-                  {addMaterial.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}Save
+                  {addMaterial.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}
+                  {!matContent ? "Paste some text first" : !matTitle ? "Add a title first" : "Save"}
                 </Button>
               </TabsContent>
               <TabsContent value="upload" className="space-y-4 pt-4">
-                <label htmlFor="file-up2" className="border-2 border-dashed rounded-xl p-6 text-center cursor-pointer flex flex-col items-center gap-2 hover:border-primary/40 hover:bg-primary/5 transition-all">
-                  <Upload className="w-6 h-6 text-muted-foreground"/>
+                <label htmlFor="file-up2" className="border-2 border-dashed border-primary/40 bg-primary/5 rounded-xl p-6 text-center cursor-pointer flex flex-col items-center gap-2 hover:border-primary/70 hover:bg-primary/10 transition-all">
+                  <Upload className="w-6 h-6 text-primary"/>
                   <span className="text-sm font-medium">{uploadFile ? uploadFile.name : "Click to choose"}</span>
                   <span className="text-xs text-muted-foreground">PDF, Word, PowerPoint, RTF, ODT, CSV, TXT</span>
-                  <input id="file-up2" type="file" accept=".pdf,.docx,.pptx,.odt,.odp,.rtf,.csv,.txt,.md" className="hidden" onChange={e => setUploadFile(e.target.files?.[0] || null)}/>
+                  <input id="file-up2" type="file" accept=".pdf,.docx,.pptx,.odt,.odp,.rtf,.csv,.txt,.md" className="hidden" onChange={e => chooseFile(e.target.files?.[0] || null)}/>
                 </label>
                 <Button onClick={handleUpload} disabled={!matTitle || !uploadFile || isUploading} className="w-full">
-                  {isUploading && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}Upload
+                  {isUploading && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}
+                  {!uploadFile ? "Choose a file first" : !matTitle ? "Add a title first" : isUploading ? "Uploading…" : "Upload"}
                 </Button>
               </TabsContent>
             </Tabs>
@@ -1272,7 +1229,7 @@ export default function CourseDetailPage() {
       <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Save to My Work</DialogTitle><DialogDescription>Give it a name to find it later.</DialogDescription></DialogHeader>
-          <div className="py-4 space-y-2">
+          <div className="px-6 py-5 space-y-2">
             <Label>Title</Label>
             <Input placeholder="e.g. Week 3 Discussion" value={saveTitle} onChange={e => setSaveTitle(e.target.value)} onKeyDown={e => e.key === "Enter" && saveTitle && handleSave()} autoFocus/>
           </div>
