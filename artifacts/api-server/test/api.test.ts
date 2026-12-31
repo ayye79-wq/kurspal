@@ -761,3 +761,18 @@ describe("AI cost limits", () => {
     expect((await demo("203.0.113.2", "1.1.1.99")).status).toBe(200);
   });
 });
+
+describe("browser protections", () => {
+  it("come with every answer, also refused ones and missing pages", async () => {
+    for (const url of ["/api/healthz", "/api/courses", "/no-such-page"]) {
+      const { headers } = await request(app).get(url);
+      // Express answers a missing page with its own, stricter policy.
+      expect(headers["content-security-policy"]).toBe(url === "/no-such-page" ? "default-src 'none'" : "frame-ancestors 'self'");
+      expect(headers["x-frame-options"]).toBe("SAMEORIGIN");
+      expect(headers["x-content-type-options"]).toBe("nosniff");
+      expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+      expect(headers["strict-transport-security"]).toContain("max-age=");
+      expect(headers["x-powered-by"]).toBeUndefined();
+    }
+  });
+});

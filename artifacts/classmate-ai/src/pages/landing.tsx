@@ -60,7 +60,7 @@ const FEATURES = [
   "Breaks down confusing rubrics",
   "Suggests classmate replies",
   "Refines drafts with one instruction",
-  "Saves all your work automatically",
+  "Save any answer and find it later",
 ];
 
 export default function LandingPage() {

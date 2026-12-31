@@ -1,6 +1,6 @@
 # Runs on every push and pull request: type-checks the server, website and shared
 # libraries, runs the server tests, and builds what Render deploys. A red check means
-# don't deploy. The phone app isn't checked yet (it has older type errors to clear first).
+# don't deploy. The phone app is type-checked in its own job at the same time.
 name: CI
 
 on:
@@ -48,3 +48,25 @@ jobs:
         env:
           PORT: "3000"
           BASE_PATH: /
+
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile --filter "@workspace/kurspal-mobile..."
+
+      - name: Type-check shared libraries
+        run: pnpm exec tsc --build lib/api-client-react
+
+      - name: Type-check phone app
+        run: pnpm --filter @workspace/kurspal-mobile run typecheck

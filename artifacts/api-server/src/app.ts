@@ -8,6 +8,7 @@ import {
   clerkProxyMiddleware,
   getClerkProxyHost,
 } from "./middlewares/clerkProxyMiddleware";
+import { browserProtections } from "./middlewares/browserProtections";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { serveWebApps } from "./lib/webApps";
@@ -17,6 +18,8 @@ const app: Express = express();
 
 // Behind Replit's reverse proxy: let Express derive req.ip from X-Forwarded-For.
 app.set("trust proxy", true);
+app.disable("x-powered-by");
+app.use(browserProtections);
 
 app.post(
   "/api/stripe/webhook",
