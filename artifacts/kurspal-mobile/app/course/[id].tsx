@@ -7,8 +7,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { fetch } from "expo/fetch";
-import { API_BASE_URL } from "@/lib/config";
 import { AiLimitError, authHeaders, postAi, showLimitAlert } from "@/lib/api";
 import { useAuth } from "@clerk/expo";
 import * as Haptics from "expo-haptics";
@@ -16,8 +14,10 @@ import * as Clipboard from "expo-clipboard";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import { DOCUMENT_TYPES } from "@/lib/documentTypes";
+import { uploadDocument } from "@/lib/uploadDocument";
 import { useColors } from "@/hooks/useColors";
 import {
+  readAiAnswer,
   useGetCourse,
   getGetCourseQueryKey,
   getListCoursesQueryKey,
@@ -119,32 +119,8 @@ export default function CourseDetailScreen() {
         return;
       }
 
-      const reader = resp.body?.getReader();
-      if (!reader) throw new Error("No reader");
-      const decoder = new TextDecoder();
-      let accumulated = "";
-      let streamError: string | null = null;
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const chunk = decoder.decode(value, { stream: true });
-        const lines = chunk.split("\n");
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          try {
-            const parsed = JSON.parse(line.slice(6));
-            if (parsed.error) { streamError = parsed.error; break; }
-            if (parsed.content) {
-              accumulated += parsed.content;
-              setStreamingContent(accumulated);
-            }
-            if (parsed.done) break;
-          } catch {}
-        }
-      }
-
-      if (streamError) throw new Error(streamError);
+      if (!resp.body) throw new Error("No reader");
+      const accumulated = await readAiAnswer(resp.body, setStreamingContent);
       if (accumulated.trim()) {
         setMessages((prev) => [...prev, { role: "assistant", content: accumulated, mode: activeMode }]);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -171,7 +147,9 @@ export default function CourseDetailScreen() {
       Alert.alert("No materials", "Add some course materials first — then I can quiz you on them.");
       return;
     }
-    const content = materials.map(m => `${m.title}:\n${m.content}`).join("\n\n").slice(0, 6000);
+    // The server uses 6,000 characters, so every material gets a share instead of only the first one.
+    const share = Math.floor(6000 / materials.length);
+    const content = materials.map(m => `${m.title}:\n${m.content}`.slice(0, share)).join("\n\n");
     setShowMaterials(false);
     setShowQuiz(true);
     setQuizLoading(true);
@@ -239,26 +217,8 @@ export default function CourseDetailScreen() {
         setMessages((prev) => [...prev, { role: "assistant", content: errText }]);
         return;
       }
-      const reader = resp.body?.getReader();
-      if (!reader) throw new Error("No reader");
-      const decoder = new TextDecoder();
-      let accumulated = "";
-      let streamError: string | null = null;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const chunk = decoder.decode(value, { stream: true });
-        for (const line of chunk.split("\n")) {
-          if (!line.startsWith("data: ")) continue;
-          try {
-            const parsed = JSON.parse(line.slice(6));
-            if (parsed.error) { streamError = parsed.error; break; }
-            if (parsed.content) { accumulated += parsed.content; setStreamingContent(accumulated); }
-            if (parsed.done) break;
-          } catch {}
-        }
-      }
-      if (streamError) throw new Error(streamError);
+      if (!resp.body) throw new Error("No reader");
+      const accumulated = await readAiAnswer(resp.body, setStreamingContent);
       if (accumulated.trim()) {
         setMessages((prev) => [...prev, { role: "assistant", content: accumulated, mode: modeToUse }]);
       } else {
@@ -371,18 +331,8 @@ export default function CourseDetailScreen() {
     const title = asset.name.replace(/\.[^/.]+$/, "") || "Uploaded file";
     setScanning(true);
     try {
-      const formData = new FormData();
-      formData.append("file", { uri: asset.uri, type: asset.mimeType ?? "application/octet-stream", name: asset.name } as any);
-      formData.append("title", title);
-      formData.append("materialType", "pdf");
-      const resp = await fetch(`${API_BASE_URL}/api/courses/${courseId}/materials/upload`, {
-        method: "POST",
-        headers: await authHeaders(getToken),
-        body: formData,
-      });
-      const data = await resp.json() as { content?: string; error?: string };
-      if (!resp.ok || !data.content) throw new Error(data.error ?? "Upload failed");
-      await autoSaveMaterial(title, data.content, "pdf");
+      const content = await uploadDocument(courseId, asset, title, await authHeaders(getToken));
+      await autoSaveMaterial(title, content, "pdf");
     } catch (err: any) {
       Alert.alert("Upload failed", err?.message ?? "Couldn't read the file. Try again.");
     } finally {

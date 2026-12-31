@@ -9,6 +9,9 @@ export function errorMessage(error: unknown, fallback = "Please check your conne
   const status = (error as { status?: number } | null)?.status;
   if (status === 401) return "Your session has expired. Please sign out and sign in again.";
   if (status === 429) return "You've reached today's free limit. Upgrade to Premium or try again tomorrow.";
+  // These come with a reason from the server.
+  const reason = (error as { data?: { error?: unknown } | null } | null)?.data?.error;
+  if ((status === 409 || status === 413) && typeof reason === "string") return reason;
   if (status && status >= 500) return "Kurspal is having trouble right now. Please try again in a moment.";
   return fallback;
 }

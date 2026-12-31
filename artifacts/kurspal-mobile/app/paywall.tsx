@@ -10,6 +10,7 @@ import * as Haptics from "expo-haptics";
 import { useColors } from "@/hooks/useColors";
 import { useSubscription } from "@/lib/revenuecat";
 import { useAuth } from "@clerk/expo";
+import { hasPremium } from "@/lib/api";
 
 const PERKS = [
   { icon: "zap", text: "Unlimited AI explains, drafts & assignment help" },
@@ -23,7 +24,8 @@ export default function PaywallScreen() {
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
   const router = useRouter();
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, getToken } = useAuth();
+  const [checkingPlan, setCheckingPlan] = useState(false);
   const { offerings, isLoading, offeringsError, offeringsFetching, refetchOfferings, purchase, isPurchasing, restore, isRestoring } = useSubscription();
   const [showTestConfirm, setShowTestConfirm] = useState(false);
   const [pendingPkg, setPendingPkg] = useState<any>(null);
@@ -42,11 +44,26 @@ export default function PaywallScreen() {
     ? "$" + (annualPkg.product?.price / 12).toFixed(2)
     : "$3.33";
 
-  const handlePurchase = () => {
-    if (!pkg) return;
+  const handlePurchase = async () => {
+    if (!pkg || checkingPlan) return;
     if (!isSignedIn) {
       router.push("/(auth)/sign-up?returnTo=paywall" as any);
       return;
+    }
+    // Someone who already has Premium, for example from the website, must not pay a second time.
+    setCheckingPlan(true);
+    try {
+      if (await hasPremium(getToken)) {
+        Alert.alert("You already have Premium", "Kurspal Premium is active on this account, so there is nothing to pay.", [
+          { text: "OK", onPress: () => router.back() },
+        ]);
+        return;
+      }
+    } catch {
+      Alert.alert("Couldn't check your plan", "Check your connection and try again.");
+      return;
+    } finally {
+      setCheckingPlan(false);
     }
     if (__DEV__) {
       setPendingPkg(pkg);
@@ -195,12 +212,12 @@ export default function PaywallScreen() {
             )}
 
             <TouchableOpacity
-              style={[s.subscribeBtn, isPurchasing && { opacity: 0.6 }]}
+              style={[s.subscribeBtn, (isPurchasing || checkingPlan) && { opacity: 0.6 }]}
               onPress={handlePurchase}
-              disabled={isPurchasing || !pkg}
+              disabled={isPurchasing || checkingPlan || !pkg}
               activeOpacity={0.85}
             >
-              {isPurchasing ? (
+              {isPurchasing || checkingPlan ? (
                 <ActivityIndicator color={colors.primaryForeground} />
               ) : (
                 <Text style={s.subscribeBtnText}>Get Kurspal Premium</Text>
