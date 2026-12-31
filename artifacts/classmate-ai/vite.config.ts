@@ -15,7 +15,11 @@ export default defineConfig({
     tailwindcss({ optimize: false }),
     runtimeErrorOverlay(),
     VitePWA({
-      registerType: "autoUpdate",
+      // Kurspal needs the internet anyway, and the offline copy kept showing the old site after an update
+      // (after the sign-in fix of 2026-12-31, returning visitors still got the broken page). This version
+      // removes that copy from browsers that have it and reloads them. Keep it: they pick it up on their next visit.
+      selfDestroying: true,
+      injectRegister: false,
       base: basePath,
       includeAssets: ["kurspal-logo.png", "apple-touch-icon.png", "pwa-192.png", "kurspal-icon-512.png"],
       manifest: {
@@ -43,24 +47,6 @@ export default defineConfig({
             sizes: "512x512",
             type: "image/png",
             purpose: "any maskable",
-          },
-        ],
-      },
-      workbox: {
-        // The service worker may answer only for the app's own screens. Everything else must reach the server:
-        // the Clerk Google callback (/api/__clerk/v1/oauth_callback) never completed when it got index.html
-        // instead, and public pages and real 404s come from the server too.
-        navigateFallbackAllowlist: [/^\/(?:courses|assignments|workspace|tone-profile|checkout|sign-in|sign-up)(?:\/|$)/],
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: "CacheFirst",
-            options: {
-              cacheName: "google-fonts-cache",
-              expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
           },
         ],
       },
