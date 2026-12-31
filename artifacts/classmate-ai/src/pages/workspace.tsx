@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useSSE, DailyLimitError } from "@/hooks/use-sse";
+import { useSSE, DailyLimitError, reasonOf } from "@/hooks/use-sse";
 import { PaywallModal, type PaywallFeature } from "@/components/paywall-modal";
 import { useGetToneProfile, useCreateAssignment, useSaveDraft, useGetCourse, getGetCourseQueryKey } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -92,7 +92,7 @@ export default function Workspace() {
       });
       setStep("analyzed");
     } catch (e) {
-      if (!limitHit(e)) toast({ title: "Analysis failed", variant: "destructive" });
+      if (!limitHit(e)) toast({ title: "Analysis failed", description: reasonOf(e), variant: "destructive" });
       setStep("input");
     }
   };
@@ -110,7 +110,7 @@ export default function Workspace() {
       setCurrentDraft(content);
       setStep("drafted");
     } catch (e) {
-      if (!limitHit(e)) toast({ title: "Drafting failed", variant: "destructive" });
+      if (!limitHit(e)) toast({ title: "Drafting failed", description: reasonOf(e), variant: "destructive" });
       setStep("analyzed");
     }
   };
@@ -127,7 +127,7 @@ export default function Workspace() {
       });
       setCurrentDraft(content);
     } catch (e) {
-      if (!limitHit(e)) toast({ title: "Refinement failed", variant: "destructive" });
+      if (!limitHit(e)) toast({ title: "Refinement failed", description: reasonOf(e), variant: "destructive" });
     }
   };
 
@@ -141,7 +141,7 @@ export default function Workspace() {
         courseId: course?.id || undefined
       });
     } catch (e) {
-      if (!limitHit(e)) toast({ title: "Reply generation failed", variant: "destructive" });
+      if (!limitHit(e)) toast({ title: "Reply generation failed", description: reasonOf(e), variant: "destructive" });
     }
   };
 

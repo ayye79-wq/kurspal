@@ -16,6 +16,10 @@ import { track } from "../lib/analytics";
 // (res.locals.aiAnswered), so an AI failure or a student leaving mid-answer costs nothing.
 // The 429 status is what the web client already treats as "daily limit reached"; the
 // error text is written so older app builds can show it as-is.
+// Free requests being answered right now. They count only once answered, so without this a student with
+// one request left could send many at the same moment.
+const inProgress = new Map<string, number>();
+
 export const requireAiQuota = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   const userId = req.clerkUserId!;
   try {
@@ -31,11 +35,22 @@ export const requireAiQuota = async (req: Request, res: Response, next: NextFunc
       (await syncStripeEntitlement(user)) ||
       (await syncRevenueCatEntitlement(userId))
     ) {
-      res.once("close", () => {
-        if (!res.locals.aiAnswered) return;
-        incrementUsageToday(userId, timeZone).catch((err) =>
-          req.log.error({ err }, "Failed to record AI usage"),
-        );
+      const running = inProgress.get(userId) ?? 0;
+      if (used < FREE_DAILY_AI_LIMIT && used + running >= FREE_DAILY_AI_LIMIT) {
+        res.status(409).json({ error: "Your last answer is still being written. Please wait for it to finish.", code: "still_answering" });
+        return;
+      }
+      inProgress.set(userId, running + 1);
+      res.once("close", async () => {
+        try {
+          if (res.locals.aiAnswered) await incrementUsageToday(userId, timeZone);
+        } catch (err) {
+          req.log.error({ err }, "Failed to record AI usage");
+        } finally {
+          const left = inProgress.get(userId)! - 1;
+          if (left > 0) inProgress.set(userId, left);
+          else inProgress.delete(userId);
+        }
       });
       return next();
     }

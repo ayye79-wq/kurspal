@@ -5,7 +5,7 @@ import { SaveToneProfileBody } from "@workspace/api-zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import { AI_TEXT } from "../lib/aiModels";
 import { requireAuth } from "../middlewares/clerkAuthMiddleware";
-import { recordAiUsage } from "../lib/aiUsage";
+import { recordAiUsage, underDailyCeiling } from "../lib/aiUsage";
 
 const router: IRouter = Router();
 
@@ -34,6 +34,12 @@ router.post("/tone-profile", requireAuth, async (req, res): Promise<void> => {
 
   const { writingSample } = parsed.data;
 
+  if (!(await underDailyCeiling(userId, "tone-profile"))) {
+    // Not 429: the phone app shows that as "daily limit reached, get Premium".
+    res.status(409).json({ error: "You've updated your writing style many times today. Please try again tomorrow." });
+    return;
+  }
+
   let toneSummary: string | null = null;
   try {
     const summaryResponse = await openai.chat.completions.create({
@@ -47,7 +53,7 @@ router.post("/tone-profile", requireAuth, async (req, res): Promise<void> => {
         },
         {
           role: "user",
-          content: `Analyze this writing sample:\n\n${writingSample}`,
+          content: `Analyze this writing sample:\n\n${writingSample.slice(0, 20_000)}`,
         },
       ],
     });

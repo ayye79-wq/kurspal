@@ -29,8 +29,8 @@ export default function ToneProfilePage() {
       {
         onSuccess: () =>
           toast({ title: "Voice profile updated", description: "Your classmate will now sound more like you." }),
-        onError: () =>
-          toast({ title: "Failed to save", variant: "destructive" }),
+        onError: (e) =>
+          toast({ title: "Failed to save", description: (e as { data?: { error?: string } | null }).data?.error, variant: "destructive" }),
       }
     );
   };

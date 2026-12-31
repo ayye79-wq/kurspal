@@ -21,8 +21,10 @@ let globalCount = 0;
 let globalResetAt = Date.now() + WINDOW_MS;
 
 function getClientIp(req: Request): string {
-  // `trust proxy` is enabled (app.ts), so req.ip is derived from X-Forwarded-For.
-  // Best-effort key for per-IP throttling; falls back to the socket address.
+  // Cloudflare, in front of Render, always sets this header itself. The first address in
+  // X-Forwarded-For (req.ip) is whatever the visitor sent, so it can be made up.
+  const fromCloudflare = req.get("cf-connecting-ip")?.trim();
+  if (fromCloudflare) return fromCloudflare;
   return req.ip ?? req.socket.remoteAddress ?? "unknown";
 }
 
