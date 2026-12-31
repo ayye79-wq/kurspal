@@ -10,6 +10,8 @@ import { useColors } from "@/hooks/useColors";
 import { useSubscription } from "@/lib/revenuecat";
 import { useGetToneProfile, getGetToneProfileQueryKey } from "@workspace/api-client-react";
 import { useAuth } from "@clerk/expo";
+import { useQuery } from "@tanstack/react-query";
+import { hasPremium } from "@/lib/api";
 import { API_BASE_URL } from "@/lib/config";
 import Constants from "expo-constants";
 
@@ -19,7 +21,13 @@ export default function SettingsScreen() {
   const isWeb = Platform.OS === "web";
   const router = useRouter();
   const { isSubscribed, isLoading, restore, isRestoring } = useSubscription();
-  const { signOut, isSignedIn, getToken } = useAuth();
+  const { signOut, isSignedIn, getToken, userId } = useAuth();
+  // Also true for Premium bought on the website, which the store doesn't know about.
+  const { data: premiumOnServer } = useQuery({
+    queryKey: ["has-premium", userId],
+    queryFn: () => hasPremium(getToken),
+    enabled: !!isSignedIn,
+  });
   const [isDeleting, setIsDeleting] = React.useState(false);
 
   const { data: toneProfile } = useGetToneProfile({
@@ -104,7 +112,7 @@ export default function SettingsScreen() {
         <Text style={s.sectionLabel}>Subscription</Text>
         {isLoading ? (
           <ActivityIndicator color={colors.primary} style={{ marginVertical: 16 }} />
-        ) : isSubscribed ? (
+        ) : isSubscribed || premiumOnServer ? (
           <View style={s.proBadge}>
             <Feather name="star" size={16} color={colors.primaryForeground} />
             <Text style={s.proBadgeText}>Kurspal Premium — Active</Text>

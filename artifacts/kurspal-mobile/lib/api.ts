@@ -37,6 +37,13 @@ export async function postAi(path: string, body: object, getToken: GetToken) {
   return resp;
 }
 
+// The store only knows about purchases made in this app; the server also knows about the website's.
+export async function hasPremium(getToken: GetToken): Promise<boolean> {
+  const resp = await fetch(`${API_BASE_URL}/api/me/usage`, { headers: await authHeaders(getToken) });
+  if (!resp.ok) throw new Error("Couldn't check your plan.");
+  return ((await resp.json()) as { isPremium?: boolean }).isPremium === true;
+}
+
 export function showLimitAlert(err: AiLimitError, router: Router) {
   Alert.alert("Daily limit reached", err.message, [
     { text: "Not now", style: "cancel" },
