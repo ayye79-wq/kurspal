@@ -7,8 +7,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { fetch } from "expo/fetch";
-import { API_BASE_URL } from "@/lib/config";
 import { AiLimitError, authHeaders, postAi, showLimitAlert } from "@/lib/api";
 import { useAuth } from "@clerk/expo";
 import * as Haptics from "expo-haptics";
@@ -16,6 +14,7 @@ import * as Clipboard from "expo-clipboard";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import { DOCUMENT_TYPES } from "@/lib/documentTypes";
+import { uploadDocument } from "@/lib/uploadDocument";
 import { useColors } from "@/hooks/useColors";
 import {
   useGetCourse,
@@ -371,18 +370,8 @@ export default function CourseDetailScreen() {
     const title = asset.name.replace(/\.[^/.]+$/, "") || "Uploaded file";
     setScanning(true);
     try {
-      const formData = new FormData();
-      formData.append("file", { uri: asset.uri, type: asset.mimeType ?? "application/octet-stream", name: asset.name } as any);
-      formData.append("title", title);
-      formData.append("materialType", "pdf");
-      const resp = await fetch(`${API_BASE_URL}/api/courses/${courseId}/materials/upload`, {
-        method: "POST",
-        headers: await authHeaders(getToken),
-        body: formData,
-      });
-      const data = await resp.json() as { content?: string; error?: string };
-      if (!resp.ok || !data.content) throw new Error(data.error ?? "Upload failed");
-      await autoSaveMaterial(title, data.content, "pdf");
+      const content = await uploadDocument(courseId, asset, title, await authHeaders(getToken));
+      await autoSaveMaterial(title, content, "pdf");
     } catch (err: any) {
       Alert.alert("Upload failed", err?.message ?? "Couldn't read the file. Try again.");
     } finally {
