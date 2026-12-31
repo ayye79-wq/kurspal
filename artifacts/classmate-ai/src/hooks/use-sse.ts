@@ -1,3 +1,4 @@
+import { readAiAnswer } from "@workspace/api-client-react";
 import { useState, useCallback, useRef } from "react";
 
 export class DailyLimitError extends Error {
@@ -35,39 +36,7 @@ export function useSSE() {
       if (!response.ok) throw new Error("Stream failed");
       if (!response.body) throw new Error("No body");
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let fullContent = "";
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-
-        const chunk = decoder.decode(value, { stream: true });
-        const lines = chunk.split("\n");
-
-        for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            const dataStr = line.replace("data: ", "").trim();
-            if (!dataStr) continue;
-
-            let data: any;
-            try {
-              data = JSON.parse(dataStr);
-            } catch (e) {
-              console.error("Failed to parse SSE data", e);
-              continue;
-            }
-            if (data.error) throw new Error(data.error);
-            if (data.done) break;
-            if (data.content) {
-              fullContent += data.content;
-              setContent(fullContent);
-            }
-          }
-        }
-      }
-      return fullContent;
+      return await readAiAnswer(response.body, setContent);
     } catch (e: any) {
       if (e.name !== "AbortError") {
         console.error("SSE error", e);

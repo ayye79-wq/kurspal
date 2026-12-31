@@ -179,7 +179,8 @@ export default function Workspace() {
             toast({ title: "Saved!", description: "Find it under All Discussions." });
             setSaveDialogOpen(false);
             setSaveTitle("");
-          }
+          },
+          onError: () => toast({ title: "Failed to save", description: "Please try again.", variant: "destructive" })
         });
       },
       onError: () => toast({ title: "Failed to save", variant: "destructive" })

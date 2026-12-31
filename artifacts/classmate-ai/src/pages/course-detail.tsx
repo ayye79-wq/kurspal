@@ -5,6 +5,7 @@ import {
   useAddCourseMaterial,
   useDeleteCourseMaterial,
   useCreateAssignment,
+  useSaveDraft,
   getGetCourseQueryKey,
 } from "@workspace/api-client-react";
 import { useSSE, DailyLimitError } from "@/hooks/use-sse";
@@ -69,6 +70,7 @@ export default function CourseDetailPage() {
   const addMaterial = useAddCourseMaterial();
   const deleteMaterial = useDeleteCourseMaterial();
   const createAssignment = useCreateAssignment();
+  const saveDraft = useSaveDraft();
 
   // ── Chat state ────────────────────────────────────────────────────
   const [messages, setMessages] = useState<Message[]>([]);
@@ -328,26 +330,31 @@ export default function CourseDetailPage() {
   // ── Save discussion ───────────────────────────────────────────────
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveTitle, setSaveTitle] = useState("");
-  const [draftToSave, setDraftToSave] = useState("");
+  const [answerToSave, setAnswerToSave] = useState({ question: "", answer: "" });
+  // Set when the entry was made but its text wasn't stored, so trying again doesn't make a second entry.
+  const savedEntryId = useRef<number | null>(null);
+  const isSaving = createAssignment.isPending || saveDraft.isPending;
 
-  const openSave = (content: string) => {
-    setDraftToSave(content);
+  const openSave = (answer: string, index: number) => {
+    const question = messages.slice(0, index).reverse().find((m) => m.role === "user")?.content;
+    setAnswerToSave({ question: question || answer.slice(0, 200), answer });
+    savedEntryId.current = null;
     setSaveOpen(true);
   };
 
-  const handleSave = () => {
-    if (!saveTitle) return;
-    createAssignment.mutate(
-      { data: { title: saveTitle, prompt: input || draftToSave.slice(0, 200), courseId, subject: course?.name } },
-      {
-        onSuccess: () => {
-          toast({ title: "Saved to My Work" });
-          setSaveOpen(false); setSaveTitle(""); setDraftToSave("");
-          queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
-        },
-        onError: () => toast({ title: "Failed to save", variant: "destructive" }),
-      }
-    );
+  const handleSave = async () => {
+    if (!saveTitle || isSaving) return;
+    try {
+      savedEntryId.current ??= (await createAssignment.mutateAsync({
+        data: { title: saveTitle, prompt: answerToSave.question, courseId, subject: course?.name },
+      })).id;
+      await saveDraft.mutateAsync({ id: savedEntryId.current, data: { content: answerToSave.answer, draftType: "initial" } });
+      toast({ title: "Saved to My Work" });
+      setSaveOpen(false); setSaveTitle("");
+      queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
+    } catch {
+      toast({ title: "Failed to save", description: "Please try again.", variant: "destructive" });
+    }
   };
 
   // ── Materials ─────────────────────────────────────────────────────
@@ -610,7 +617,7 @@ export default function CourseDetailPage() {
                               {copiedIdx === i ? <Check className="w-3 h-3 text-green-500"/> : <Copy className="w-3 h-3"/>}
                               {copiedIdx === i ? "Copied" : "Copy"}
                             </button>
-                            <button onClick={() => openSave(msg.content)} className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground px-2 py-1 rounded-md hover:bg-muted/60 transition-all">
+                            <button onClick={() => openSave(msg.content, i)} className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground px-2 py-1 rounded-md hover:bg-muted/60 transition-all">
                               <BookOpen className="w-3 h-3"/> Save
                             </button>
                           </div>
@@ -1236,8 +1243,8 @@ export default function CourseDetailPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSaveOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={!saveTitle || createAssignment.isPending}>
-              {createAssignment.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}Save
+            <Button onClick={handleSave} disabled={!saveTitle || isSaving}>
+              {isSaving && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}Save
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,12 +1,13 @@
 import { Router, type IRouter } from "express";
-import { and, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
-import { db, coursesTable, courseMaterialsTable } from "@workspace/db";
+import { db, toneProfilesTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/clerkAuthMiddleware";
 import { requireAiQuota } from "../middlewares/aiQuotaMiddleware";
 import { AI_TEXT, AI_VISION } from "../lib/aiModels";
 import { markAiAnswered, type TokenUsage } from "../lib/aiUsage";
+import { buildCourseContext, hasNotes } from "../lib/courseContext";
 import { prepareDraft, replyRules } from "../lib/draftRules";
 import {
   AnalyzePromptBody,
@@ -81,42 +82,17 @@ async function streamCompletion(
   res.end();
 }
 
-const NOTES_HEADING = "\n\nReadings and notes the student added:";
-
-// A course name or syllabus alone doesn't tell the AI what a reading said.
-const hasNotes = (courseContext: string) => courseContext.includes(NOTES_HEADING);
-
-async function buildCourseContext(userId: string, courseId: number | null | undefined): Promise<string> {
-  if (!courseId) return "";
-  const [course] = await db
-    .select()
-    .from(coursesTable)
-    .where(and(eq(coursesTable.id, courseId), eq(coursesTable.userId, userId)));
-  if (!course) return "";
-
-  const materials = await db
-    .select()
-    .from(courseMaterialsTable)
-    .where(eq(courseMaterialsTable.courseId, courseId));
-
-  let context = `\n\n--- COURSE CONTEXT ---\nCourse: ${course.name}`;
-  if (course.instructor) context += `\nInstructor: ${course.instructor}`;
-  if (course.term) context += `\nTerm: ${course.term}`;
-  if (course.description) context += `\nDescription: ${course.description}`;
-
-  const syllabus = materials.find((m) => m.materialType === "syllabus");
-  if (syllabus) {
-    context += `\n\nSyllabus:\n${syllabus.content.slice(0, 3000)}`;
-  }
-
-  const otherMaterials = materials.filter((m) => m.materialType !== "syllabus").slice(0, 3);
-  if (otherMaterials.length) context += NOTES_HEADING;
-  for (const mat of otherMaterials) {
-    context += `\n\n${mat.title} (${mat.materialType}):\n${mat.content.slice(0, 1500)}`;
-  }
-
-  context += "\n--- END COURSE CONTEXT ---";
-  return context;
+// The style from the student's Writing Voice page. Read here, so every app version gets it.
+async function savedStyle(userId: string): Promise<string> {
+  const [profile] = await db
+    .select({ toneSummary: toneProfilesTable.toneSummary })
+    .from(toneProfilesTable)
+    .where(eq(toneProfilesTable.userId, userId))
+    .orderBy(desc(toneProfilesTable.updatedAt))
+    .limit(1);
+  return profile?.toneSummary
+    ? `\n\nThis student's writing style: ${profile.toneSummary} Follow that style in the post: similar vocabulary, sentence rhythm and level of formality, unless the student asks for a different tone.`
+    : "";
 }
 
 router.post("/ai/analyze", async (req, res): Promise<void> => {
@@ -130,7 +106,7 @@ router.post("/ai/analyze", async (req, res): Promise<void> => {
   setupSSE(res);
 
   const { prompt, subject, courseId } = parsed.data;
-  const courseContext = await buildCourseContext(req.clerkUserId!, courseId);
+  const courseContext = await buildCourseContext(req.clerkUserId!, courseId, prompt);
   const classContext = courseId ? "" : subject ? ` We're in a ${subject} class.` : "";
 
   await streamCompletion(res, [
@@ -176,7 +152,7 @@ router.post("/ai/draft", async (req, res): Promise<void> => {
   setupSSE(res);
 
   const { prompt, subject, ideaDirection, toneSummary, courseId } = parsed.data;
-  const courseContext = await buildCourseContext(req.clerkUserId!, courseId);
+  const courseContext = await buildCourseContext(req.clerkUserId!, courseId, prompt);
   const classContext = courseId ? "" : subject ? ` This is for a ${subject} class.` : "";
   const directionLine = ideaDirection
     ? `\n\nThe angle we're going with: ${ideaDirection}`
@@ -215,7 +191,7 @@ router.post("/ai/refine", async (req, res): Promise<void> => {
   setupSSE(res);
 
   const { currentDraft, instruction, prompt, toneSummary, courseId } = parsed.data;
-  const courseContext = await buildCourseContext(req.clerkUserId!, courseId);
+  const courseContext = await buildCourseContext(req.clerkUserId!, courseId, `${prompt ?? ""} ${instruction} ${currentDraft}`);
   const toneInstruction = toneSummary
     ? `\n\nTheir writing voice: ${toneSummary}. Keep to that style.`
     : "\n\nKeep their own wording and tone wherever the note doesn't ask for a change.";
@@ -246,7 +222,7 @@ router.post("/ai/classmate-replies", async (req, res): Promise<void> => {
   setupSSE(res);
 
   const { originalPrompt, classmatePost, toneSummary, courseId } = parsed.data;
-  const courseContext = await buildCourseContext(req.clerkUserId!, courseId);
+  const courseContext = await buildCourseContext(req.clerkUserId!, courseId, `${originalPrompt} ${classmatePost}`);
   const toneInstruction = toneSummary
     ? `\n\nTheir voice: ${toneSummary}. Both replies should follow that style.`
     : "\n\nUse a natural, conversational tone — not stiff, not overly academic.";
@@ -291,7 +267,9 @@ router.post("/ai/chat", async (req, res): Promise<void> => {
   setupSSE(res);
 
   const { courseId, currentWeek, messages, mode } = parsed.data;
-  const courseContext = await buildCourseContext(req.clerkUserId!, courseId);
+  // A follow-up like "give me an example" only makes sense with the questions before it.
+  const recentQuestions = messages.filter((m) => m.role === "user").slice(-3).map((m) => m.content).join(" ");
+  const courseContext = await buildCourseContext(req.clerkUserId!, courseId, recentQuestions);
   const weekLine = currentWeek ? `\n\nRight now we're on: ${currentWeek}. When the student asks about "this week" or "today's topic", that's what they mean. Ground your answers in that.` : "";
 
   let modeInstructions = "";
@@ -320,6 +298,7 @@ One short, punchy sentence in bold. The single most important takeaway from ever
 No intro. No "Great question!" No "In conclusion." Start directly with ## What this means.`;
   } else if (mode === "discussion") {
     modeInstructions = `\n\nThe student needs help writing a DISCUSSION POST. Write 150-250 words in a natural, conversational tone. Make an actual argument or take a clear position. If course materials are available, use a specific concept or reading that supports the point. Output only the post: you are drafting for the student, not telling a story of your own.`;
+    modeInstructions += await savedStyle(req.clerkUserId!);
   } else if (mode === "assignment") {
     modeInstructions = `\n\nThe student needs help with an ASSIGNMENT. Don't write it for them — guide them through it. First, cut through the academic language and say in plain English what it's actually asking. Then give a concrete outline: what each part should do, in what order, and roughly how much to say for each. End with one sentence on where to start. Make it feel like a knowledgeable classmate sitting next to them walking through it together.`;
   }
@@ -397,7 +376,7 @@ router.post("/ai/concepts", async (req, res): Promise<void> => {
   setupSSE(res);
 
   const { courseId } = parsed.data;
-  const courseContext = await buildCourseContext(req.clerkUserId!, courseId);
+  const courseContext = await buildCourseContext(req.clerkUserId!, courseId, "");
 
   if (!courseContext) {
     res.write(`data: ${JSON.stringify({ content: "Add some course materials first and I'll pull out the key concepts for you." })}\n\n`);
@@ -429,7 +408,7 @@ router.post("/ai/quiz", async (req, res): Promise<void> => {
   if (!parsed.success) { res.status(400).json({ error: "Invalid body" }); return; }
 
   const { content, courseId } = parsed.data;
-  const courseContext = await buildCourseContext(req.clerkUserId!, courseId);
+  const courseContext = await buildCourseContext(req.clerkUserId!, courseId, content);
 
   try {
     const completion = await openai.chat.completions.create({
@@ -455,7 +434,7 @@ Rules:
         },
         {
           role: "user",
-          content: `Generate a quiz from this content:\n\n${content.slice(0, 3000)}`,
+          content: `Generate a quiz from this content:\n\n${content.slice(0, 6000)}`,
         },
       ],
     });
