@@ -40,14 +40,14 @@ const DialogContent = React.forwardRef<
         className
       )}
       style={{
-        background: "hsl(225 16% 13%)",
-        border: "1px solid hsl(225 12% 21%)",
+        background: "hsl(258 16% 21%)",
+        border: "1px solid hsl(258 12% 31%)",
         boxShadow: "0 0 0 1px hsl(256 90% 67% / 0.06) inset, 0 24px 64px rgba(0,0,0,0.6), 0 8px 24px rgba(0,0,0,0.4)",
       }}
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-lg p-1 opacity-50 transition-opacity hover:opacity-100 focus:outline-none focus:ring-1 focus:ring-white/20 disabled:pointer-events-none" style={{ color: "hsl(220 10% 55%)" }}>
+      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-lg p-1 opacity-50 transition-opacity hover:opacity-100 focus:outline-none focus:ring-1 focus:ring-white/20 disabled:pointer-events-none" style={{ color: "hsl(220 14% 76%)" }}>
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>
@@ -65,7 +65,7 @@ const DialogHeader = ({
       "flex flex-col space-y-1.5 px-6 py-5 text-left",
       className
     )}
-    style={{ borderBottom: "1px solid hsl(225 12% 19%)" }}
+    style={{ borderBottom: "1px solid hsl(258 12% 29%)" }}
     {...props}
   />
 )
@@ -80,7 +80,7 @@ const DialogFooter = ({
       "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 px-6 py-4",
       className
     )}
-    style={{ borderTop: "1px solid hsl(225 12% 19%)" }}
+    style={{ borderTop: "1px solid hsl(258 12% 29%)" }}
     {...props}
   />
 )
@@ -108,7 +108,7 @@ const DialogDescription = React.forwardRef<
   <DialogPrimitive.Description
     ref={ref}
     className={cn("text-sm mt-1", className)}
-    style={{ color: "hsl(220 10% 48%)" }}
+    style={{ color: "hsl(220 14% 74%)" }}
     {...props}
   />
 ))

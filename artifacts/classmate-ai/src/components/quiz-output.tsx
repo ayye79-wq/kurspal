@@ -91,12 +91,12 @@ export function QuizOutput({ questions, onClose, onRetry }: QuizOutputProps) {
     return (
       <div
         className="rounded-xl overflow-hidden animate-in fade-in duration-200"
-        style={{ border: "1px solid hsl(256 90% 67% / 0.25)", background: "hsl(225 14% 11%)" }}
+        style={{ border: "1px solid hsl(256 90% 67% / 0.25)", background: "hsl(258 14% 19%)" }}
       >
         <div className="flex items-center justify-between px-4 py-3" style={HEADER_STYLE}>
           <div className="flex items-center gap-2">
-            <Brain className="w-4 h-4 text-primary" />
-            <span className="text-xs font-semibold text-primary">Quiz results</span>
+            <Brain className="w-4 h-4 text-primary-soft" />
+            <span className="text-xs font-semibold text-primary-soft">Quiz results</span>
           </div>
           <button onClick={onClose} className="w-6 h-6 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
             <X className="w-3.5 h-3.5" />
@@ -105,7 +105,7 @@ export function QuizOutput({ questions, onClose, onRetry }: QuizOutputProps) {
 
         <div className="p-5 space-y-4">
           <div className="text-center space-y-2">
-            <div className={`text-4xl font-black ${strong ? "text-primary" : pct >= 50 ? "text-amber-400" : "text-red-400"}`}>
+            <div className={`text-4xl font-black ${strong ? "text-primary-soft" : pct >= 50 ? "text-amber-400" : "text-red-400"}`}>
               {score}/{mcqTotal}
             </div>
             <p className="text-sm text-muted-foreground">
@@ -172,12 +172,12 @@ export function QuizOutput({ questions, onClose, onRetry }: QuizOutputProps) {
   return (
     <div
       className="rounded-xl overflow-hidden animate-in fade-in duration-200"
-      style={{ border: "1px solid hsl(256 90% 67% / 0.25)", background: "hsl(225 14% 11%)" }}
+      style={{ border: "1px solid hsl(256 90% 67% / 0.25)", background: "hsl(258 14% 19%)" }}
     >
       <div className="flex items-center justify-between px-4 py-3" style={HEADER_STYLE}>
         <div className="flex items-center gap-2">
-          <Brain className="w-4 h-4 text-primary" />
-          <span className="text-xs font-semibold text-primary">Quiz</span>
+          <Brain className="w-4 h-4 text-primary-soft" />
+          <span className="text-xs font-semibold text-primary-soft">Quiz</span>
           <span
             className="text-[10px] font-medium border px-1.5 py-0.5 rounded-full"
             style={{ color: "hsl(256 90% 67% / 0.8)", borderColor: "hsl(256 90% 67% / 0.25)", background: "hsl(256 90% 67% / 0.08)" }}
@@ -200,14 +200,14 @@ export function QuizOutput({ questions, onClose, onRetry }: QuizOutputProps) {
             {q.options!.map((opt, i) => {
               const isSelected = selected === i;
               const isCorrect = i === q.answer;
-              let borderColor = "hsl(225 12% 22%)";
-              let bg = "hsl(225 12% 14%)";
+              let borderColor = "hsl(258 12% 32%)";
+              let bg = "hsl(258 12% 22%)";
               let textColor = "hsl(220 20% 75%)";
 
               if (isRevealed) {
                 if (isCorrect) { borderColor = "#4ade80"; bg = "rgba(74,222,128,0.08)"; textColor = "#86efac"; }
                 else if (isSelected && !isCorrect) { borderColor = "#f87171"; bg = "rgba(248,113,113,0.08)"; textColor = "#fca5a5"; }
-                else { borderColor = "hsl(225 12% 18%)"; textColor = "hsl(220 10% 40%)"; }
+                else { borderColor = "hsl(258 12% 28%)"; textColor = "hsl(220 14% 72%)"; }
               } else if (isSelected) {
                 borderColor = "#7c5cfc"; bg = "hsl(256 90% 67% / 0.12)"; textColor = "#c4b5fd";
               }
@@ -223,9 +223,9 @@ export function QuizOutput({ questions, onClose, onRetry }: QuizOutputProps) {
                   <span
                     className="w-5 h-5 rounded-full border text-[11px] font-bold flex items-center justify-center shrink-0"
                     style={{
-                      borderColor: isRevealed && isCorrect ? "#4ade80" : isRevealed && isSelected ? "#f87171" : "hsl(225 12% 30%)",
-                      background: "hsl(225 14% 11%)",
-                      color: isRevealed && isCorrect ? "#4ade80" : isRevealed && isSelected ? "#f87171" : "hsl(220 10% 50%)",
+                      borderColor: isRevealed && isCorrect ? "#4ade80" : isRevealed && isSelected ? "#f87171" : "hsl(258 12% 30%)",
+                      background: "hsl(258 14% 19%)",
+                      color: isRevealed && isCorrect ? "#4ade80" : isRevealed && isSelected ? "#f87171" : "hsl(220 14% 74%)",
                     }}
                   >
                     {["A","B","C","D"][i]}
@@ -254,7 +254,7 @@ export function QuizOutput({ questions, onClose, onRetry }: QuizOutputProps) {
             {!isRevealed && (
               <button
                 onClick={revealCurrent}
-                className="w-full px-3 py-2 rounded-lg text-primary text-xs font-semibold transition-all"
+                className="w-full px-3 py-2 rounded-lg text-primary-soft text-xs font-semibold transition-all"
                 style={{ background: "hsl(256 90% 67% / 0.1)", border: "1px solid hsl(256 90% 67% / 0.25)" }}
               >
                 See model answer

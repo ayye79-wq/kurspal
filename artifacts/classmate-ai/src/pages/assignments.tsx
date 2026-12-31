@@ -42,7 +42,7 @@ export default function AssignmentsPage() {
         <Card className="bg-primary/5 border-primary/20">
           <CardContent className="pt-6 flex items-center gap-4">
             <div className="p-3 bg-primary/10 rounded-full">
-              <BookOpen className="w-6 h-6 text-primary" />
+              <BookOpen className="w-6 h-6 text-primary-soft" />
             </div>
             <div>
               <p className="text-sm font-medium text-muted-foreground">Total Courses</p>
@@ -83,7 +83,7 @@ export default function AssignmentsPage() {
                 <Card className="hover:border-primary/50 transition-colors cursor-pointer group">
                   <CardContent className="p-6 flex items-center justify-between">
                     <div>
-                      <h3 className="font-medium text-lg mb-2 group-hover:text-primary transition-colors">{assignment.title}</h3>
+                      <h3 className="font-medium text-lg mb-2 group-hover:text-primary-soft transition-colors">{assignment.title}</h3>
                       <div className="flex items-center gap-4 text-sm text-muted-foreground">
                         {assignment.subject && (
                           <span className="flex items-center px-2 py-0.5 bg-muted rounded-full text-xs">
@@ -96,7 +96,7 @@ export default function AssignmentsPage() {
                         </span>
                       </div>
                     </div>
-                    <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
+                    <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary-soft group-hover:translate-x-1 transition-all" />
                   </CardContent>
                 </Card>
               </Link>

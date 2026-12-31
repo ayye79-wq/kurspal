@@ -19,7 +19,7 @@ export default function CheckoutSuccess() {
       <p className="text-muted-foreground text-sm mb-1 max-w-xs">
         Your Kurspal Premium subscription is active. Unlimited explanations, quizzes, study guides — all unlocked.
       </p>
-      <p className="text-xs text-muted-foreground/60 mt-2 max-w-xs">
+      <p className="text-xs text-muted-foreground mt-2 max-w-xs">
         To manage or cancel it, sign in, open the menu and choose &ldquo;Manage or cancel subscription&rdquo;.
       </p>
       <div className="flex items-center gap-1.5 text-violet-600 text-xs font-medium mt-5">

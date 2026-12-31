@@ -5,6 +5,7 @@ import {
   useAddCourseMaterial,
   useDeleteCourseMaterial,
   useCreateAssignment,
+  useSaveDraft,
   getGetCourseQueryKey,
 } from "@workspace/api-client-react";
 import { useSSE, DailyLimitError } from "@/hooks/use-sse";
@@ -31,13 +32,13 @@ import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
-  DialogHeader, DialogTitle, DialogTrigger,
-} from "@/components/ui/dialog";
+  DialogHeader, DialogTitle, } from "@/components/ui/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
   AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { textColor } from "@/lib/utils";
 
 type Message = { role: "user" | "assistant"; content: string; mode?: string };
 type Mode = "chat" | "explain" | "discussion" | "assignment";
@@ -69,6 +70,7 @@ export default function CourseDetailPage() {
   const addMaterial = useAddCourseMaterial();
   const deleteMaterial = useDeleteCourseMaterial();
   const createAssignment = useCreateAssignment();
+  const saveDraft = useSaveDraft();
 
   // ── Chat state ────────────────────────────────────────────────────
   const [messages, setMessages] = useState<Message[]>([]);
@@ -328,26 +330,31 @@ export default function CourseDetailPage() {
   // ── Save discussion ───────────────────────────────────────────────
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveTitle, setSaveTitle] = useState("");
-  const [draftToSave, setDraftToSave] = useState("");
+  const [answerToSave, setAnswerToSave] = useState({ question: "", answer: "" });
+  // Set when the entry was made but its text wasn't stored, so trying again doesn't make a second entry.
+  const savedEntryId = useRef<number | null>(null);
+  const isSaving = createAssignment.isPending || saveDraft.isPending;
 
-  const openSave = (content: string) => {
-    setDraftToSave(content);
+  const openSave = (answer: string, index: number) => {
+    const question = messages.slice(0, index).reverse().find((m) => m.role === "user")?.content;
+    setAnswerToSave({ question: question || answer.slice(0, 200), answer });
+    savedEntryId.current = null;
     setSaveOpen(true);
   };
 
-  const handleSave = () => {
-    if (!saveTitle) return;
-    createAssignment.mutate(
-      { data: { title: saveTitle, prompt: input || draftToSave.slice(0, 200), courseId, subject: course?.name } },
-      {
-        onSuccess: () => {
-          toast({ title: "Saved to My Work" });
-          setSaveOpen(false); setSaveTitle(""); setDraftToSave("");
-          queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
-        },
-        onError: () => toast({ title: "Failed to save", variant: "destructive" }),
-      }
-    );
+  const handleSave = async () => {
+    if (!saveTitle || isSaving) return;
+    try {
+      savedEntryId.current ??= (await createAssignment.mutateAsync({
+        data: { title: saveTitle, prompt: answerToSave.question, courseId, subject: course?.name },
+      })).id;
+      await saveDraft.mutateAsync({ id: savedEntryId.current, data: { content: answerToSave.answer, draftType: "initial" } });
+      toast({ title: "Saved to My Work" });
+      setSaveOpen(false); setSaveTitle("");
+      queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
+    } catch {
+      toast({ title: "Failed to save", description: "Please try again.", variant: "destructive" });
+    }
   };
 
   // ── Materials ─────────────────────────────────────────────────────
@@ -359,6 +366,11 @@ export default function CourseDetailPage() {
   const [isUploading, setIsUploading] = useState(false);
 
   const resetMat = () => { setMatTitle(""); setMatType("syllabus"); setMatContent(""); setUploadFile(null); };
+
+  const chooseFile = (file: File | null) => {
+    setUploadFile(file);
+    if (file && !matTitle) setMatTitle(file.name.replace(/\.[^.]+$/, ""));
+  };
 
   const hasSyllabus = (course?.materials ?? []).some(m => m.materialType === "syllabus");
 
@@ -441,9 +453,9 @@ export default function CourseDetailPage() {
       <div
         className="rounded-2xl overflow-hidden"
         style={{
-          background: `linear-gradient(135deg, hsl(225 20% 10%) 0%, hsl(240 18% 12%) 100%)`,
+          background: `linear-gradient(135deg, hsl(258 18% 18%) 0%, hsl(258 18% 20%) 100%)`,
           borderLeft: `3px solid ${course.color || "#7c5cfc"}`,
-          border: `1px solid hsl(225 12% 18%)`,
+          border: `1px solid hsl(258 12% 28%)`,
         }}
       >
         <div className="px-6 pt-5 pb-4">
@@ -452,7 +464,7 @@ export default function CourseDetailPage() {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60" style={{ background: course.color || "#7c5cfc" }} />
               <span className="relative inline-flex rounded-full h-2 w-2" style={{ background: course.color || "#7c5cfc" }} />
             </span>
-            <span className="text-xs font-semibold tracking-wide" style={{ color: course.color || "#7c5cfc" }}>Your AI classmate for this course</span>
+            <span className="text-xs font-semibold tracking-wide" style={{ color: textColor(course.color || "#7c5cfc") }}>Your AI classmate for this course</span>
           </div>
           <h1 className="text-2xl font-bold text-white leading-tight">{course.name}</h1>
           {(course.instructor || course.term) && (
@@ -462,7 +474,7 @@ export default function CourseDetailPage() {
             </div>
           )}
         </div>
-        <div className="px-6 pb-4 pt-0 flex items-center gap-3" style={{ borderTop: "1px solid hsl(225 12% 16%)" }}>
+        <div className="px-6 pb-4 pt-0 flex items-center gap-3" style={{ borderTop: "1px solid hsl(258 12% 24%)" }}>
           <span className="text-xs text-muted-foreground">
             {(course.materials ?? []).length > 0
               ? `${(course.materials ?? []).length} material${(course.materials ?? []).length === 1 ? "" : "s"} loaded`
@@ -471,7 +483,7 @@ export default function CourseDetailPage() {
           <button
             onClick={() => setMatOpen(true)}
             className="ml-auto text-xs font-semibold px-3 py-1 rounded-full transition-all hover:brightness-110"
-            style={{ background: `${course.color || "#7c5cfc"}20`, color: course.color || "#7c5cfc", border: `1px solid ${course.color || "#7c5cfc"}35` }}
+            style={{ background: `${course.color || "#7c5cfc"}20`, color: textColor(course.color || "#7c5cfc"), border: `1px solid ${course.color || "#7c5cfc"}35` }}
           >
             + Add material
           </button>
@@ -505,7 +517,7 @@ export default function CourseDetailPage() {
               </div>
               <div>
                 <p className="font-semibold text-sm text-foreground">{m.label}</p>
-                <p className="text-[11px] mt-0.5 leading-snug" style={{ color: "hsl(220 10% 68%)" }}>{m.hint}</p>
+                <p className="text-[11px] mt-0.5 leading-snug" style={{ color: "hsl(220 14% 79%)" }}>{m.hint}</p>
               </div>
             </button>
           );
@@ -550,7 +562,7 @@ export default function CourseDetailPage() {
                           <Sparkles className="w-3 h-3 text-white" />
                         </div>
                         <span className="text-xs font-bold text-foreground">Kurspal</span>
-                        <span className="text-[10px] font-semibold text-primary px-1.5 py-0.5 rounded-full uppercase tracking-wider" style={{ background: "hsl(256 90% 67% / 0.12)", border: "1px solid hsl(256 90% 67% / 0.25)" }}>Explain</span>
+                        <span className="text-[10px] font-semibold text-primary-soft px-1.5 py-0.5 rounded-full uppercase tracking-wider" style={{ background: "hsl(256 90% 67% / 0.12)", border: "1px solid hsl(256 90% 67% / 0.25)" }}>Explain</span>
                       </div>
                       <ExplainOutput
                         content={msg.content}
@@ -605,7 +617,7 @@ export default function CourseDetailPage() {
                               {copiedIdx === i ? <Check className="w-3 h-3 text-green-500"/> : <Copy className="w-3 h-3"/>}
                               {copiedIdx === i ? "Copied" : "Copy"}
                             </button>
-                            <button onClick={() => openSave(msg.content)} className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground px-2 py-1 rounded-md hover:bg-muted/60 transition-all">
+                            <button onClick={() => openSave(msg.content, i)} className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground px-2 py-1 rounded-md hover:bg-muted/60 transition-all">
                               <BookOpen className="w-3 h-3"/> Save
                             </button>
                           </div>
@@ -624,7 +636,7 @@ export default function CourseDetailPage() {
                                   <button onClick={() => sendQuickFollowUp("Simplify this even further — explain it like I'm a complete beginner")} className="text-[11px] px-2.5 py-1 rounded-full border border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all">Simplify more</button>
                                   <button onClick={() => sendQuickFollowUp("Make this shorter — give me just the essentials")} className="text-[11px] px-2.5 py-1 rounded-full border border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all">Make shorter</button>
                                   <button onClick={() => sendQuickFollowUp("Now turn this outline into a full first draft I can submit")} className="text-[11px] px-2.5 py-1 rounded-full border border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all">Turn into draft</button>
-                                  <button onClick={() => !quizLoading && launchQuiz(msg.content)} className="text-[11px] px-2.5 py-1 rounded-full border border-border/60 text-muted-foreground hover:text-primary hover:border-primary/40 hover:bg-primary/8 transition-all">Quiz me</button>
+                                  <button onClick={() => !quizLoading && launchQuiz(msg.content)} className="text-[11px] px-2.5 py-1 rounded-full border border-border/60 text-muted-foreground hover:text-primary-soft hover:border-primary/40 hover:bg-primary/8 transition-all">Quiz me</button>
                                   <button onClick={tryAgain} className="text-[11px] px-2.5 py-1 rounded-full border border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all flex items-center gap-1"><RotateCcw className="w-2.5 h-2.5"/>Try again</button>
                                 </>
                               ) : (
@@ -633,7 +645,7 @@ export default function CourseDetailPage() {
                                   <button onClick={() => sendQuickFollowUp("Make this shorter, keep only the key ideas")} className="text-[11px] px-2.5 py-1 rounded-full border border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all">Make shorter</button>
                                   <button onClick={() => sendQuickFollowUp("Make this more formal and academic in tone")} className="text-[11px] px-2.5 py-1 rounded-full border border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all">More formal</button>
                                   <button onClick={() => sendQuickFollowUp("Now turn this into a full discussion post draft I can submit")} className="text-[11px] px-2.5 py-1 rounded-full border border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all">Turn into draft</button>
-                                  <button onClick={() => !quizLoading && launchQuiz(msg.content)} className="text-[11px] px-2.5 py-1 rounded-full border border-border/60 text-muted-foreground hover:text-primary hover:border-primary/40 hover:bg-primary/8 transition-all">Quiz me</button>
+                                  <button onClick={() => !quizLoading && launchQuiz(msg.content)} className="text-[11px] px-2.5 py-1 rounded-full border border-border/60 text-muted-foreground hover:text-primary-soft hover:border-primary/40 hover:bg-primary/8 transition-all">Quiz me</button>
                                   <button onClick={tryAgain} className="text-[11px] px-2.5 py-1 rounded-full border border-border/60 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all flex items-center gap-1"><RotateCcw className="w-2.5 h-2.5"/>Try again</button>
                                 </>
                               )}
@@ -663,8 +675,8 @@ export default function CourseDetailPage() {
               {/* Quiz loading indicator */}
               {quizLoading && (
                 <div className="flex items-center gap-2.5 px-3 py-3 rounded-xl animate-in fade-in duration-200" style={{ background: "hsl(256 90% 67% / 0.08)", border: "1px solid hsl(256 90% 67% / 0.25)" }}>
-                  <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" />
-                  <p className="text-sm text-primary font-medium">Building your quiz…</p>
+                  <Loader2 className="w-4 h-4 animate-spin text-primary-soft shrink-0" />
+                  <p className="text-sm text-primary-soft font-medium">Building your quiz…</p>
                 </div>
               )}
 
@@ -684,14 +696,14 @@ export default function CourseDetailPage() {
           {/* Empty state — mode-aware sample output preview */}
           {messages.length === 0 && (
             <div className="px-4 py-6 space-y-3 animate-in fade-in duration-300">
-              <p className="text-xs font-semibold text-muted-foreground/60 px-1 uppercase tracking-widest">Preview</p>
+              <p className="text-xs font-semibold text-muted-foreground px-1 uppercase tracking-widest">Preview</p>
 
               {/* ── Explain preview ── */}
               {(activeMode === "explain" || activeMode === "chat") && (
                 <div className="bg-card border border-border/30 rounded-2xl shadow-sm overflow-hidden">
                   <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-border/20">
-                    <p className="text-sm text-muted-foreground/70">Here's the simple version</p>
-                    <span className="text-xs font-medium text-primary">⚡ ~8s</span>
+                    <p className="text-sm text-muted-foreground">Here's the simple version</p>
+                    <span className="text-xs font-medium text-primary-soft">⚡ ~8s</span>
                   </div>
                   <div className="px-6 pb-5">
                     <div className="py-5 border-b border-border/20">
@@ -717,7 +729,7 @@ export default function CourseDetailPage() {
                       </div>
                     </div>
                     <div className="pt-4">
-                      <p className="text-[15px] font-semibold text-primary mb-1.5">Remember this</p>
+                      <p className="text-[15px] font-semibold text-primary-soft mb-1.5">Remember this</p>
                       <p className="text-[15px] leading-[1.6] text-foreground/80 font-medium">If you can explain it in one sentence, you understand it.</p>
                     </div>
                   </div>
@@ -733,7 +745,7 @@ export default function CourseDetailPage() {
               {activeMode === "discussion" && (
                 <div className="bg-card border border-border/30 rounded-2xl shadow-sm overflow-hidden">
                   <div className="px-6 pt-5 pb-4 border-b border-border/20">
-                    <p className="text-sm text-muted-foreground/70">Your discussion post — sounds like you</p>
+                    <p className="text-sm text-muted-foreground">Your discussion post — sounds like you</p>
                   </div>
                   <div className="px-6 py-5 border-b border-border/20">
                     <p className="text-[15px] leading-[1.6] text-foreground/80 italic">
@@ -749,7 +761,7 @@ export default function CourseDetailPage() {
                     </div>
                   </div>
                   <div className="px-6 py-3">
-                    <p className="text-xs text-muted-foreground/50">A draft in your style. Review it and make it your own.</p>
+                    <p className="text-xs text-muted-foreground">A draft in your style. Review it and make it your own.</p>
                   </div>
                 </div>
               )}
@@ -758,15 +770,15 @@ export default function CourseDetailPage() {
               {activeMode === "assignment" && (
                 <div className="bg-card border border-border/30 rounded-2xl shadow-sm overflow-hidden">
                   <div className="px-6 pt-5 pb-4 border-b border-border/20 flex items-center justify-between">
-                    <p className="text-sm text-muted-foreground/70">Your game plan</p>
-                    <span className="text-xs font-semibold text-primary">⚡ ~20 min to finish</span>
+                    <p className="text-sm text-muted-foreground">Your game plan</p>
+                    <span className="text-xs font-semibold text-primary-soft">⚡ ~20 min to finish</span>
                   </div>
                   <div className="px-6 py-5 border-b border-border/20">
                     <p className="text-[15px] font-semibold text-foreground mb-3">Step-by-step plan</p>
                     <ol className="space-y-2.5">
                       {["Understand exactly what's being asked", "Identify the key concepts from your notes", "Build your argument around those concepts"].map((s, i) => (
                         <li key={s} className="flex gap-3 text-[15px] leading-[1.6] text-foreground/80 items-start">
-                          <span className="w-5 h-5 rounded-full bg-primary/15 text-primary text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">{i + 1}</span>
+                          <span className="w-5 h-5 rounded-full bg-primary/15 text-primary-soft text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">{i + 1}</span>
                           {s}
                         </li>
                       ))}
@@ -777,19 +789,19 @@ export default function CourseDetailPage() {
                     <ul className="space-y-2">
                       {["Introduction — state your position", "Body — support with evidence", "Conclusion — tie it back to the question"].map(s => (
                         <li key={s} className="flex gap-2 text-[15px] leading-[1.6] text-foreground/80">
-                          <span className="text-primary/60 font-medium shrink-0">—</span> {s}
+                          <span className="text-primary-soft/60 font-medium shrink-0">—</span> {s}
                         </li>
                       ))}
                     </ul>
                   </div>
                   <div className="px-6 py-4">
-                    <p className="text-[13px] font-semibold text-primary mb-1">👉 Do this first</p>
+                    <p className="text-[13px] font-semibold text-primary-soft mb-1">👉 Do this first</p>
                     <p className="text-[15px] leading-[1.6] text-foreground/75">Start by writing one sentence that defines the core concept — this anchors your whole response.</p>
                   </div>
                 </div>
               )}
 
-              <p className="text-xs text-muted-foreground/40 text-center pt-1">Paste your content below to get your real output →</p>
+              <p className="text-xs text-muted-foreground text-center pt-1">Paste your content below to get your real output →</p>
             </div>
           )}
 
@@ -845,7 +857,7 @@ export default function CourseDetailPage() {
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-xs font-semibold text-primary">
+                      <p className="text-xs font-semibold text-primary-soft">
                         {isScanning && scanPages.length === 0
                           ? "Reading your image…"
                           : isScanning
@@ -864,11 +876,11 @@ export default function CourseDetailPage() {
                       )}
                     </div>
                     {!isScanning && (
-                      <p className="text-[11px] text-primary/60 mt-0.5">Edit the text below if needed, then choose an action</p>
+                      <p className="text-[11px] text-primary-soft/60 mt-0.5">Edit the text below if needed, then choose an action</p>
                     )}
                   </div>
                   {!isScanning && (
-                    <button onClick={closeScan} className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-primary/50 hover:text-primary hover:bg-primary/10 transition-colors">
+                    <button onClick={closeScan} className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-primary-soft/50 hover:text-primary-soft hover:bg-primary/10 transition-colors">
                       <X className="w-3.5 h-3.5" />
                     </button>
                   )}
@@ -892,7 +904,7 @@ export default function CourseDetailPage() {
                     ))}
                     {isScanning && (
                       <div className="relative shrink-0 w-12 h-12 rounded-lg flex items-center justify-center" style={{ border: "2px dashed hsl(256 90% 67% / 0.4)", background: "hsl(256 90% 67% / 0.06)" }}>
-                        <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                        <Loader2 className="w-4 h-4 animate-spin text-primary-soft" />
                       </div>
                     )}
                     {!isScanning && (
@@ -902,8 +914,8 @@ export default function CourseDetailPage() {
                         style={{ border: "2px dashed hsl(256 90% 67% / 0.35)", background: "hsl(256 90% 67% / 0.06)" }}
                         title="Scan another page"
                       >
-                        <Plus className="w-3.5 h-3.5 text-primary" />
-                        <span className="text-[9px] text-primary/60 font-medium leading-none">page</span>
+                        <Plus className="w-3.5 h-3.5 text-primary-soft" />
+                        <span className="text-[9px] text-primary-soft/60 font-medium leading-none">page</span>
                       </button>
                     )}
                   </div>
@@ -911,14 +923,14 @@ export default function CourseDetailPage() {
 
                 {/* Editable extracted text / loading state */}
                 {isScanning && scanPages.length === 0 ? (
-                  <div className="px-3 py-4 flex items-center justify-center gap-2 text-sm text-primary">
+                  <div className="px-3 py-4 flex items-center justify-center gap-2 text-sm text-primary-soft">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     Extracting text from image…
                   </div>
                 ) : (
                   <div className="p-3 space-y-3">
                     {scanPages.length > 1 && (
-                      <p className="text-[10px] text-primary/60 font-medium">
+                      <p className="text-[10px] text-primary-soft/60 font-medium">
                         Text from all {scanPages.length} pages combined — edit freely
                       </p>
                     )}
@@ -932,7 +944,7 @@ export default function CourseDetailPage() {
 
                     {/* Quick action buttons */}
                     <div className="space-y-2">
-                      <p className="text-[10px] font-semibold text-primary/60 uppercase tracking-wider">
+                      <p className="text-[10px] font-semibold text-primary-soft/60 uppercase tracking-wider">
                         {scanPages.length > 1 ? "What do you want to do with these pages?" : "What do you want to do with this?"}
                       </p>
                       <div className="flex flex-col sm:flex-row gap-2">
@@ -966,7 +978,7 @@ export default function CourseDetailPage() {
                       </div>
                       <button
                         onClick={() => { setInput(scanEditText); closeScan(); setTimeout(() => textareaRef.current?.focus(), 50); }}
-                        className="w-full text-[11px] text-primary/60 hover:text-primary py-1 transition-colors"
+                        className="w-full text-[11px] text-primary-soft/60 hover:text-primary-soft py-1 transition-colors"
                       >
                         Or just use the text in my message →
                       </button>
@@ -1017,7 +1029,7 @@ export default function CourseDetailPage() {
                     </span>
                     <button
                       onClick={() => { setActiveMode(suggestedMode); setSuggestedMode(null); }}
-                      className="text-[11px] font-semibold text-primary hover:underline whitespace-nowrap shrink-0"
+                      className="text-[11px] font-semibold text-primary-soft hover:underline whitespace-nowrap shrink-0"
                     >
                       Try {suggestedMode === "discussion" ? "Draft" : suggestedMode === "assignment" ? "Assignment" : "Explain"} →
                     </button>
@@ -1041,7 +1053,7 @@ export default function CourseDetailPage() {
                       onClick={() => scanInputRef.current?.click()}
                       disabled={isStreaming}
                       title="Scan from book, screen, or screenshot"
-                      className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-border/60 text-muted-foreground hover:text-primary hover:border-primary/40 hover:bg-primary/8 transition-all disabled:opacity-40"
+                      className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-border/60 text-muted-foreground hover:text-primary-soft hover:border-primary/40 hover:bg-primary/8 transition-all disabled:opacity-40"
                     >
                       <Camera className="w-3.5 h-3.5" />
                       <span className="hidden sm:inline">Scan</span>
@@ -1052,7 +1064,7 @@ export default function CourseDetailPage() {
                       onClick={() => uploadInputRef.current?.click()}
                       disabled={isStreaming}
                       title="Upload a book page, screenshot, or photo"
-                      className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-border/60 text-muted-foreground hover:text-primary hover:border-primary/40 hover:bg-primary/8 transition-all disabled:opacity-40"
+                      className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-border/60 text-muted-foreground hover:text-primary-soft hover:border-primary/40 hover:bg-primary/8 transition-all disabled:opacity-40"
                     >
                       <ImageIcon className="w-3.5 h-3.5" />
                       <span className="hidden sm:inline">Upload</span>
@@ -1077,7 +1089,7 @@ export default function CourseDetailPage() {
                 </div>
 
                 {/* Microcopy hint */}
-                <p className="text-[11px] text-muted-foreground/55 text-center -mt-0.5">
+                <p className="text-[11px] text-muted-foreground text-center -mt-0.5">
                   Scan = book · screen · screenshot · photo of notes
                 </p>
               </>
@@ -1091,58 +1103,9 @@ export default function CourseDetailPage() {
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Uploaded Materials</p>
-            <Dialog open={matOpen} onOpenChange={setMatOpen}>
-              <DialogTrigger asChild>
-                <button className="text-xs text-primary hover:underline flex items-center gap-1">
-                  <Plus className="w-3 h-3"/> Add more
-                </button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[480px]">
-                <DialogHeader>
-                  <DialogTitle>Add Course Material</DialogTitle>
-                  <DialogDescription>Your classmate reads this and uses it to give you class-specific answers.</DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 py-4">
-                  <div className="space-y-2">
-                    <Label>Title</Label>
-                    <Input placeholder="e.g. Week 3 Lecture Notes" value={matTitle} onChange={e => setMatTitle(e.target.value)} autoFocus/>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Type</Label>
-                    <Select value={matType} onValueChange={setMatType}>
-                      <SelectTrigger><SelectValue/></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="syllabus">Syllabus</SelectItem>
-                        <SelectItem value="lecture_notes">Lecture Notes</SelectItem>
-                        <SelectItem value="reading">Reading / Article</SelectItem>
-                        <SelectItem value="assignment_instructions">Rubric</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Tabs defaultValue="paste" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2"><TabsTrigger value="paste">Paste Text</TabsTrigger><TabsTrigger value="upload">Upload File</TabsTrigger></TabsList>
-                    <TabsContent value="paste" className="space-y-4 pt-4">
-                      <Textarea placeholder="Paste your content here…" value={matContent} onChange={e => setMatContent(e.target.value)} className="min-h-[140px]"/>
-                      <Button onClick={handleAddText} disabled={!matTitle || !matContent || addMaterial.isPending} className="w-full">
-                        {addMaterial.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}Save
-                      </Button>
-                    </TabsContent>
-                    <TabsContent value="upload" className="space-y-4 pt-4">
-                      <label htmlFor="file-up" className="border-2 border-dashed rounded-xl p-6 text-center cursor-pointer flex flex-col items-center gap-2 hover:border-primary/40 hover:bg-primary/5 transition-all">
-                        <Upload className="w-6 h-6 text-muted-foreground"/>
-                        <span className="text-sm font-medium">{uploadFile ? uploadFile.name : "Click to choose"}</span>
-                        <span className="text-xs text-muted-foreground">PDF, Word, PowerPoint, RTF, ODT, CSV, TXT</span>
-                        <input id="file-up" type="file" accept=".pdf,.docx,.pptx,.odt,.odp,.rtf,.csv,.txt,.md" className="hidden" onChange={e => setUploadFile(e.target.files?.[0] || null)}/>
-                      </label>
-                      <Button onClick={handleUpload} disabled={!matTitle || !uploadFile || isUploading} className="w-full">
-                        {isUploading && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}Upload
-                      </Button>
-                    </TabsContent>
-                  </Tabs>
-                </div>
-              </DialogContent>
-            </Dialog>
+            <button onClick={() => setMatOpen(true)} className="text-xs text-primary-soft hover:underline flex items-center gap-1">
+              <Plus className="w-3 h-3"/> Add more
+            </button>
           </div>
           <div className="space-y-2">
             {(course.materials ?? []).map(mat => (
@@ -1182,11 +1145,11 @@ export default function CourseDetailPage() {
                 <div className="group flex items-center justify-between px-4 py-2.5 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <BookOpen className="w-3.5 h-3.5 text-muted-foreground shrink-0"/>
-                    <span className="text-sm truncate group-hover:text-primary transition-colors">{a.title}</span>
+                    <span className="text-sm truncate group-hover:text-primary-soft transition-colors">{a.title}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 text-muted-foreground">
                     <span className="text-xs flex items-center gap-1"><Clock className="w-3 h-3"/>{format(new Date(a.createdAt), "MMM d")}</span>
-                    <ChevronRight className="w-3.5 h-3.5 group-hover:text-primary transition-colors"/>
+                    <ChevronRight className="w-3.5 h-3.5 group-hover:text-primary-soft transition-colors"/>
                   </div>
                 </div>
               </Link>
@@ -1195,17 +1158,17 @@ export default function CourseDetailPage() {
         </div>
       )}
 
-      {/* Material upload dialog (opened from syllabus nudge) */}
+      {/* Add material dialog (opened from the syllabus nudge and "Add more") */}
       <Dialog open={matOpen} onOpenChange={setMatOpen}>
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
             <DialogTitle>Add Course Material</DialogTitle>
             <DialogDescription>Your classmate reads this and uses it to give you class-specific answers.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
+          <div className="space-y-4 px-6 py-5">
             <div className="space-y-2">
               <Label>Title</Label>
-              <Input placeholder="e.g. Course Syllabus" value={matTitle} onChange={e => setMatTitle(e.target.value)} autoFocus/>
+              <Input placeholder="e.g. Week 3 Lecture Notes" value={matTitle} onChange={e => setMatTitle(e.target.value)} autoFocus/>
             </div>
             <div className="space-y-2">
               <Label>Type</Label>
@@ -1225,18 +1188,20 @@ export default function CourseDetailPage() {
               <TabsContent value="paste" className="space-y-4 pt-4">
                 <Textarea placeholder="Paste your content here…" value={matContent} onChange={e => setMatContent(e.target.value)} className="min-h-[140px]"/>
                 <Button onClick={handleAddText} disabled={!matTitle || !matContent || addMaterial.isPending} className="w-full">
-                  {addMaterial.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}Save
+                  {addMaterial.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}
+                  {!matContent ? "Paste some text first" : !matTitle ? "Add a title first" : "Save"}
                 </Button>
               </TabsContent>
               <TabsContent value="upload" className="space-y-4 pt-4">
-                <label htmlFor="file-up2" className="border-2 border-dashed rounded-xl p-6 text-center cursor-pointer flex flex-col items-center gap-2 hover:border-primary/40 hover:bg-primary/5 transition-all">
-                  <Upload className="w-6 h-6 text-muted-foreground"/>
+                <label htmlFor="file-up2" className="border-2 border-dashed border-primary/40 bg-primary/5 rounded-xl p-6 text-center cursor-pointer flex flex-col items-center gap-2 hover:border-primary/70 hover:bg-primary/10 transition-all">
+                  <Upload className="w-6 h-6 text-primary-soft"/>
                   <span className="text-sm font-medium">{uploadFile ? uploadFile.name : "Click to choose"}</span>
                   <span className="text-xs text-muted-foreground">PDF, Word, PowerPoint, RTF, ODT, CSV, TXT</span>
-                  <input id="file-up2" type="file" accept=".pdf,.docx,.pptx,.odt,.odp,.rtf,.csv,.txt,.md" className="hidden" onChange={e => setUploadFile(e.target.files?.[0] || null)}/>
+                  <input id="file-up2" type="file" accept=".pdf,.docx,.pptx,.odt,.odp,.rtf,.csv,.txt,.md" className="hidden" onChange={e => chooseFile(e.target.files?.[0] || null)}/>
                 </label>
                 <Button onClick={handleUpload} disabled={!matTitle || !uploadFile || isUploading} className="w-full">
-                  {isUploading && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}Upload
+                  {isUploading && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}
+                  {!uploadFile ? "Choose a file first" : !matTitle ? "Add a title first" : isUploading ? "Uploading…" : "Upload"}
                 </Button>
               </TabsContent>
             </Tabs>
@@ -1272,14 +1237,14 @@ export default function CourseDetailPage() {
       <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Save to My Work</DialogTitle><DialogDescription>Give it a name to find it later.</DialogDescription></DialogHeader>
-          <div className="py-4 space-y-2">
+          <div className="px-6 py-5 space-y-2">
             <Label>Title</Label>
             <Input placeholder="e.g. Week 3 Discussion" value={saveTitle} onChange={e => setSaveTitle(e.target.value)} onKeyDown={e => e.key === "Enter" && saveTitle && handleSave()} autoFocus/>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSaveOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={!saveTitle || createAssignment.isPending}>
-              {createAssignment.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}Save
+            <Button onClick={handleSave} disabled={!saveTitle || isSaving}>
+              {isSaving && <Loader2 className="w-4 h-4 mr-2 animate-spin"/>}Save
             </Button>
           </DialogFooter>
         </DialogContent>

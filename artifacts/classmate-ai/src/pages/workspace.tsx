@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Loader2, ArrowRight, Sparkles, Copy, Check, Save, RotateCcw, Mic } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { useSearch, Link } from "wouter";
+import { textColor } from "@/lib/utils";
 
 type Step = "input" | "analyzing" | "analyzed" | "drafting" | "drafted";
 
@@ -178,7 +179,8 @@ export default function Workspace() {
             toast({ title: "Saved!", description: "Find it under All Discussions." });
             setSaveDialogOpen(false);
             setSaveTitle("");
-          }
+          },
+          onError: () => toast({ title: "Failed to save", description: "Please try again.", variant: "destructive" })
         });
       },
       onError: () => toast({ title: "Failed to save", variant: "destructive" })
@@ -203,17 +205,17 @@ export default function Workspace() {
             <span className="text-xs font-semibold tracking-wide" style={{ color: "#9d80ff" }}>Your AI classmate is ready</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-white">What are you stuck on?</h1>
-          <p className="text-sm mt-1" style={{ color: "hsl(220 10% 70%)" }}>Drop your prompt, get unstuck in seconds — always in your own voice.</p>
+          <p className="text-sm mt-1" style={{ color: "hsl(220 14% 79%)" }}>Drop your prompt, get unstuck in seconds — always in your own voice.</p>
           {course ? (
             <div className="flex items-center gap-2 mt-2.5 px-3 py-1.5 rounded-lg w-fit" style={{ background: `${course.color || "#7c5cfc"}15`, border: `1px solid ${course.color || "#7c5cfc"}30` }}>
               <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: course.color || "#7c5cfc" }} />
-              <span className="text-xs font-semibold" style={{ color: course.color || "#9d80ff" }}>
+              <span className="text-xs font-semibold" style={{ color: textColor(course.color || "#9d80ff") }}>
                 {course.name}
               </span>
-              <span className="text-xs" style={{ color: "hsl(220 10% 68%)" }}>— context loaded</span>
+              <span className="text-xs" style={{ color: "hsl(220 14% 79%)" }}>— context loaded</span>
             </div>
           ) : (
-            <p className="text-sm mt-2" style={{ color: "hsl(220 10% 68%)" }}>
+            <p className="text-sm mt-2" style={{ color: "hsl(220 14% 79%)" }}>
               <Link href="/courses" className="font-semibold hover:underline" style={{ color: "#9d80ff" }}>Add a course</Link>{" "}
               so your classmate knows what class this is for.
             </p>
@@ -223,9 +225,9 @@ export default function Workspace() {
           <button
             onClick={handleReset}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors shrink-0 mt-1"
-            style={{ color: "hsl(220 10% 68%)", background: "hsl(225 14% 13%)", border: "1px solid hsl(225 12% 20%)" }}
+            style={{ color: "hsl(220 14% 79%)", background: "hsl(258 14% 21%)", border: "1px solid hsl(258 12% 30%)" }}
             onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 20% 85%)"; }}
-            onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 10% 68%)"; }}
+            onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 14% 79%)"; }}
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Start over
@@ -247,17 +249,17 @@ export default function Workspace() {
                     ? { background: "linear-gradient(135deg, #7c5cfc, #5037c8)", color: "white", boxShadow: "0 0 12px hsl(256 90% 67% / 0.4)" }
                     : active
                     ? { background: "hsl(256 90% 67% / 0.15)", color: "#9d80ff", border: "2px solid hsl(256 90% 67% / 0.6)" }
-                    : { background: "hsl(225 14% 13%)", color: "hsl(220 10% 60%)", border: "1px solid hsl(225 12% 20%)" }
+                    : { background: "hsl(258 14% 21%)", color: "hsl(220 14% 77%)", border: "1px solid hsl(258 12% 30%)" }
                   }
                 >
                   {done ? <Check className="w-3.5 h-3.5" /> : s.n}
                 </div>
-                <span className="text-xs hidden sm:block whitespace-nowrap font-medium" style={{ color: active ? "hsl(220 20% 85%)" : "hsl(220 10% 60%)" }}>
+                <span className="text-xs hidden sm:block whitespace-nowrap font-medium" style={{ color: active ? "hsl(220 20% 85%)" : "hsl(220 14% 77%)" }}>
                   {s.label}
                 </span>
               </div>
               {i < STEPS.length - 1 && (
-                <div className="flex-1 h-px mx-3 transition-all duration-500" style={{ background: done ? "linear-gradient(90deg, #7c5cfc, hsl(225 12% 22%))" : "hsl(225 12% 18%)" }} />
+                <div className="flex-1 h-px mx-3 transition-all duration-500" style={{ background: done ? "linear-gradient(90deg, #7c5cfc, hsl(258 12% 32%))" : "hsl(258 12% 28%)" }} />
               )}
             </div>
           );
@@ -277,11 +279,11 @@ export default function Workspace() {
       )}
 
       {/* Step 1 — Prompt input */}
-      <div className="rounded-2xl overflow-hidden" style={{ background: "hsl(225 14% 13%)", border: "1px solid hsl(225 12% 20%)" }}>
+      <div className="rounded-2xl overflow-hidden" style={{ background: "hsl(258 14% 21%)", border: "1px solid hsl(258 12% 30%)" }}>
         <div className="p-5 space-y-4">
           {!course && (
             <div className="space-y-1.5">
-              <Label className="text-sm font-semibold" style={{ color: "hsl(220 10% 74%)" }}>Subject <span className="font-normal" style={{ color: "hsl(220 10% 62%)" }}>(optional)</span></Label>
+              <Label className="text-sm font-semibold" style={{ color: "hsl(220 14% 80%)" }}>Subject <span className="font-normal" style={{ color: "hsl(220 14% 77%)" }}>(optional)</span></Label>
               <Input
                 placeholder="e.g. Cybersecurity 301"
                 value={subject}
@@ -291,11 +293,11 @@ export default function Workspace() {
             </div>
           )}
           <div className="space-y-1.5">
-            <Label className="text-sm font-semibold" style={{ color: "hsl(220 10% 74%)" }}>Discussion prompt</Label>
+            <Label className="text-sm font-semibold" style={{ color: "hsl(220 14% 80%)" }}>Discussion prompt</Label>
             <Textarea
               placeholder="Paste the prompt or question here… (Cmd+Enter to submit)"
               className="min-h-[140px] resize-none"
-              style={{ background: "hsl(225 16% 10%)", borderColor: "hsl(225 12% 22%)" }}
+              style={{ background: "hsl(258 16% 18%)", borderColor: "hsl(258 12% 32%)" }}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               disabled={step !== "input"}
@@ -325,7 +327,7 @@ export default function Workspace() {
 
       {/* Step 2 — Analysis */}
       {(step === "analyzing" || step === "analyzed" || step === "drafting" || step === "drafted") && (
-        <div className="rounded-2xl overflow-hidden" style={{ background: "hsl(248 20% 13%)", border: "1px solid hsl(256 90% 67% / 0.2)", boxShadow: "0 0 0 1px hsl(256 90% 67% / 0.05) inset" }}>
+        <div className="rounded-2xl overflow-hidden" style={{ background: "hsl(258 18% 21%)", border: "1px solid hsl(256 90% 67% / 0.2)", boxShadow: "0 0 0 1px hsl(256 90% 67% / 0.05) inset" }}>
           <div className="px-5 py-4 flex items-center gap-2.5" style={{ borderBottom: "1px solid hsl(256 90% 67% / 0.12)" }}>
             <div className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0" style={{ background: "hsl(256 90% 67% / 0.15)" }}>
               <Sparkles className="w-3.5 h-3.5" style={{ color: "#9d80ff" }} />
@@ -335,7 +337,7 @@ export default function Workspace() {
           <div className="p-5 space-y-5">
             <div className="text-sm leading-relaxed whitespace-pre-wrap font-sans" style={{ color: "hsl(220 10% 75%)" }}>
               {analyzeContent || (
-                <div className="flex items-center gap-2" style={{ color: "hsl(220 10% 65%)" }}>
+                <div className="flex items-center gap-2" style={{ color: "hsl(220 14% 78%)" }}>
                   <Loader2 className="w-4 h-4 animate-spin" /> Reading the prompt…
                 </div>
               )}
@@ -343,16 +345,16 @@ export default function Workspace() {
 
             {step === "analyzed" && (
               <div className="space-y-3 pt-4" style={{ borderTop: "1px solid hsl(256 90% 67% / 0.12)" }}>
-                <Label className="text-sm font-semibold" style={{ color: "hsl(220 10% 74%)" }}>
+                <Label className="text-sm font-semibold" style={{ color: "hsl(220 14% 80%)" }}>
                   Which angle do we go with?{" "}
-                  <span className="font-normal" style={{ color: "hsl(220 10% 62%)" }}>(optional)</span>
+                  <span className="font-normal" style={{ color: "hsl(220 14% 77%)" }}>(optional)</span>
                 </Label>
                 <Input
                   placeholder="e.g. Angle 2, or type your own direction…"
                   value={selectedDirection}
                   onChange={(e) => setSelectedDirection(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleGenerateDraft()}
-                  style={{ background: "hsl(225 16% 10%)", borderColor: "hsl(225 12% 22%)" }}
+                  style={{ background: "hsl(258 16% 18%)", borderColor: "hsl(258 12% 32%)" }}
                 />
                 <button
                   onClick={handleGenerateDraft}
@@ -369,8 +371,8 @@ export default function Workspace() {
 
       {/* Step 3 — Draft */}
       {(step === "drafting" || step === "drafted") && (
-        <div className="rounded-2xl overflow-hidden" style={{ background: "hsl(225 14% 13%)", border: "1px solid hsl(225 12% 20%)" }}>
-          <div className="px-5 py-4 flex items-center justify-between gap-3" style={{ borderBottom: "1px solid hsl(225 12% 18%)" }}>
+        <div className="rounded-2xl overflow-hidden" style={{ background: "hsl(258 14% 21%)", border: "1px solid hsl(258 12% 30%)" }}>
+          <div className="px-5 py-4 flex items-center justify-between gap-3" style={{ borderBottom: "1px solid hsl(258 12% 28%)" }}>
             <span className="text-sm font-semibold" style={{ color: "hsl(220 20% 82%)" }}>Here's your draft</span>
             {step === "drafted" && !isDrafting && !isRefining && (
               <span className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: "hsl(142 70% 42% / 0.12)", color: "hsl(142 60% 55%)", border: "1px solid hsl(142 70% 42% / 0.2)" }}>
@@ -379,9 +381,9 @@ export default function Workspace() {
             )}
           </div>
           <div className="p-5 space-y-4">
-            <div className="rounded-xl p-5 min-h-[180px] whitespace-pre-wrap text-sm leading-7 font-sans" style={{ background: "hsl(225 16% 10%)", border: "1px solid hsl(225 12% 18%)", color: "hsl(220 10% 82%)" }}>
+            <div className="rounded-xl p-5 min-h-[180px] whitespace-pre-wrap text-sm leading-7 font-sans" style={{ background: "hsl(258 16% 18%)", border: "1px solid hsl(258 12% 28%)", color: "hsl(220 10% 82%)" }}>
               {isRefining ? refineContent : (isDrafting ? draftContent : currentDraft)}
-              {(isDrafting || isRefining) && <span className="animate-pulse ml-0.5 text-primary">▋</span>}
+              {(isDrafting || isRefining) && <span className="animate-pulse ml-0.5 text-primary-soft">▋</span>}
             </div>
 
             {step === "drafted" && !isRefining && (
@@ -389,9 +391,9 @@ export default function Workspace() {
                 <button
                   onClick={() => copyToClipboard(currentDraft)}
                   className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium transition-all"
-                  style={{ background: "hsl(225 14% 17%)", border: "1px solid hsl(225 12% 22%)", color: "hsl(220 10% 60%)" }}
+                  style={{ background: "hsl(258 14% 27%)", border: "1px solid hsl(258 12% 32%)", color: "hsl(220 14% 77%)" }}
                   onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 20% 82%)"; }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 10% 60%)"; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 14% 77%)"; }}
                 >
                   {isCopied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
                   {isCopied ? "Copied" : "Copy"}
@@ -410,7 +412,7 @@ export default function Workspace() {
                       <DialogTitle>Save this discussion</DialogTitle>
                       <DialogDescription>Give it a name to find it later under All Discussions.</DialogDescription>
                     </DialogHeader>
-                    <div className="py-4 space-y-2">
+                    <div className="px-6 py-5 space-y-2">
                       <Label>Title</Label>
                       <Input
                         placeholder="e.g. Week 3 Discussion"
@@ -434,8 +436,8 @@ export default function Workspace() {
 
 
             {step === "drafted" && (
-              <div className="pt-4 space-y-3" style={{ borderTop: "1px solid hsl(225 12% 18%)" }}>
-                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "hsl(220 10% 65%)" }}>Refine the tone</p>
+              <div className="pt-4 space-y-3" style={{ borderTop: "1px solid hsl(258 12% 28%)" }}>
+                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "hsl(220 14% 78%)" }}>Refine the tone</p>
                 <div className="flex flex-wrap gap-2">
                   {["Shorter", "More like me", "Add detail", "More direct", "Less formal", "More academic"].map((opt) => (
                     <button
@@ -443,9 +445,9 @@ export default function Workspace() {
                       onClick={() => handleRefine(opt)}
                       disabled={isRefining}
                       className="text-xs px-3 py-1.5 rounded-lg font-medium transition-all disabled:opacity-40"
-                      style={{ background: "hsl(225 14% 17%)", border: "1px solid hsl(225 12% 22%)", color: "hsl(220 10% 74%)" }}
+                      style={{ background: "hsl(258 14% 27%)", border: "1px solid hsl(258 12% 32%)", color: "hsl(220 14% 80%)" }}
                       onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "hsl(256 90% 67% / 0.35)"; (e.currentTarget as HTMLButtonElement).style.color = "#9d80ff"; }}
-                      onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "hsl(225 12% 22%)"; (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 10% 74%)"; }}
+                      onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "hsl(258 12% 32%)"; (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 14% 80%)"; }}
                     >
                       {opt}
                     </button>
@@ -459,7 +461,7 @@ export default function Workspace() {
                     onKeyDown={(e) => e.key === "Enter" && customInstruction.trim() && handleRefine(customInstruction)}
                     disabled={isRefining}
                     className="text-sm"
-                    style={{ background: "hsl(225 16% 10%)", borderColor: "hsl(225 12% 22%)" }}
+                    style={{ background: "hsl(258 16% 18%)", borderColor: "hsl(258 12% 32%)" }}
                   />
                   <button
                     onClick={() => handleRefine(customInstruction)}
@@ -478,16 +480,16 @@ export default function Workspace() {
 
       {/* Reply to classmate */}
       {step === "drafted" && (
-        <div className="rounded-2xl overflow-hidden" style={{ background: "hsl(225 14% 13%)", border: "1px solid hsl(225 12% 20%)" }}>
-          <div className="px-5 py-4" style={{ borderBottom: "1px solid hsl(225 12% 18%)" }}>
+        <div className="rounded-2xl overflow-hidden" style={{ background: "hsl(258 14% 21%)", border: "1px solid hsl(258 12% 30%)" }}>
+          <div className="px-5 py-4" style={{ borderBottom: "1px solid hsl(258 12% 28%)" }}>
             <p className="text-sm font-semibold" style={{ color: "hsl(220 20% 82%)" }}>Reply to a classmate</p>
-            <p className="text-xs mt-0.5" style={{ color: "hsl(220 10% 68%)" }}>Paste their post — get two reply options, one agreeable, one that pushes back.</p>
+            <p className="text-xs mt-0.5" style={{ color: "hsl(220 14% 79%)" }}>Paste their post — get two reply options, one agreeable, one that pushes back.</p>
           </div>
           <div className="p-5 space-y-3">
             <Textarea
               placeholder="Paste their post here…"
               className="min-h-[90px] resize-none text-sm"
-              style={{ background: "hsl(225 16% 10%)", borderColor: "hsl(225 12% 22%)" }}
+              style={{ background: "hsl(258 16% 18%)", borderColor: "hsl(258 12% 32%)" }}
               value={classmatePost}
               onChange={(e) => setClassmatePost(e.target.value)}
             />
@@ -504,9 +506,9 @@ export default function Workspace() {
             </button>
 
             {(replyContent || isReplying) && (
-              <div className="rounded-xl p-5 whitespace-pre-wrap text-sm font-sans leading-7" style={{ background: "hsl(225 16% 10%)", border: "1px solid hsl(225 12% 18%)", color: "hsl(220 10% 78%)" }}>
+              <div className="rounded-xl p-5 whitespace-pre-wrap text-sm font-sans leading-7" style={{ background: "hsl(258 16% 18%)", border: "1px solid hsl(258 12% 28%)", color: "hsl(220 10% 78%)" }}>
                 {replyContent}
-                {isReplying && <span className="animate-pulse ml-0.5 text-primary">▋</span>}
+                {isReplying && <span className="animate-pulse ml-0.5 text-primary-soft">▋</span>}
               </div>
             )}
             {replyContent && !isReplying && (
@@ -514,9 +516,9 @@ export default function Workspace() {
                 <button
                   onClick={() => copyToClipboard(replyContent, "reply")}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
-                  style={{ color: "hsl(220 10% 52%)" }}
+                  style={{ color: "hsl(220 14% 75%)" }}
                   onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 20% 75%)"; }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 10% 52%)"; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 14% 75%)"; }}
                 >
                   {isCopiedReply ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
                   Copy reply

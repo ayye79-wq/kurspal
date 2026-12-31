@@ -5,6 +5,9 @@ import { db, usersTable } from "@workspace/db";
 import { logger } from "./lib/logger";
 import { track } from "./lib/analytics";
 
+// Stripe retries a failed renewal for up to two weeks by default.
+const PAYMENT_RETRY_DAYS = 14;
+
 export class WebhookHandlers {
   static async processWebhook(payload: Buffer, signature: string): Promise<void> {
     if (!Buffer.isBuffer(payload)) {
@@ -51,10 +54,17 @@ export class WebhookHandlers {
       if (event.type === "customer.subscription.updated") {
         const sub = event.data.object;
         const [user] = await db
-          .select({ id: usersTable.id })
+          .select({ id: usersTable.id, isPremium: usersTable.isPremium, premiumExpiresAt: usersTable.premiumExpiresAt })
           .from(usersTable)
           .where(eq(usersTable.stripeSubscriptionId, sub.id));
-        if (user) {
+        if (user && sub.status === "past_due") {
+          // A renewal payment failed and Stripe is retrying it. Premium stays on meanwhile. The end date is
+          // set once, so more failed retries can't extend it; a successful payment clears it below.
+          if (user.isPremium && !user.premiumExpiresAt) {
+            await stripeStorage.setUserPremium(user.id, true, new Date(Date.now() + PAYMENT_RETRY_DAYS * 24 * 60 * 60 * 1000));
+          }
+          logger.info({ userId: user.id }, "Renewal payment failed; premium kept during retries");
+        } else if (user) {
           const isActive = sub.status === "active" || sub.status === "trialing";
           await stripeStorage.setUserPremium(user.id, isActive, null);
           logger.info({ userId: user.id, status: sub.status }, "Subscription updated");

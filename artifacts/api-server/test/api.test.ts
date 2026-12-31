@@ -9,9 +9,11 @@ vi.mock("@clerk/express", () => fakeClerk);
 vi.mock("../src/stripeClient", () => fakeStripeClient);
 
 const { default: app } = await import("../src/app");
-const { db, aiUsageTable, usersTable, courseMaterialsTable } = await import("@workspace/db");
-const { getUsageToday, usageDate, FREE_DAILY_AI_LIMIT } = await import("../src/lib/premium");
+const { db, aiUsageTable, usersTable, courseMaterialsTable, toneProfilesTable } = await import("@workspace/db");
+const { getUsageToday, hasActivePremium, usageDate, FREE_DAILY_AI_LIMIT } = await import("../src/lib/premium");
 const { eq } = await import("drizzle-orm");
+const { chooseText, MAX_MATERIAL_CHARS } = await import("../src/lib/courseContext");
+const { readAiAnswer } = await import("../../../lib/api-client-react/src/sse");
 const { htmlToText } = await import("../src/lib/readDocument");
 
 let n = 0;
@@ -501,5 +503,125 @@ describe("document upload", () => {
     const huge = await uploadFile(alice, course.id, Buffer.alloc(10 * 1024 * 1024 + 1), "huge.pdf", "application/pdf");
     expect(huge.status).toBe(413);
     expect(huge.body.error).toContain("10 MB");
+  });
+});
+
+describe("what the AI knows about a course", () => {
+  const addMaterial = (userId: string, courseId: number, data: { title: string; materialType: string; content: string }) =>
+    request(app).post(`/api/courses/${courseId}/materials`).set(as(userId)).send(data).expect(201);
+  const contextOf = () => String(ai.calls.at(-1)![0].content);
+
+  it("reads every material to the end when the course fits", async () => {
+    const student = newUser();
+    const course = await createCourse(student);
+    for (let i = 1; i <= 5; i++) {
+      await addMaterial(student, course.id, { title: `Reading ${i}`, materialType: "notes", content: `START${i} ${"word ".repeat(1500)}END${i}` });
+    }
+    expect((await chat(student, course.id)).status).toBe(200);
+    for (let i = 1; i <= 5; i++) {
+      expect(contextOf()).toContain(`START${i}`);
+      expect(contextOf()).toContain(`END${i}`);
+    }
+    expect(contextOf()).not.toContain("part left out");
+  });
+
+  it("finds the part that answers the question in materials that don't fit", () => {
+    const filler = "Ordinary sentences about another subject entirely. ".repeat(2000);
+    const files = [
+      { title: "Book", materialType: "pdf", content: `Book start. ${filler} Mitochondria produce chemical energy. ${filler}` },
+      { title: "Notes", materialType: "notes", content: `Notes start. ${filler}` },
+    ];
+    const texts = chooseText(files, "What do mitochondria do?");
+    expect(texts[0]).toContain("Mitochondria produce chemical energy.");
+    expect(texts[0]).toMatch(/^Book start\./);
+    expect(texts[1]).toMatch(/^Notes start\./);
+    expect(texts[0]).toContain("part left out");
+    // The gap marks add a little on top of the text itself.
+    expect(texts.join("").length).toBeLessThan(MAX_MATERIAL_CHARS * 1.05);
+  });
+
+  it("stays quick with very large files and questions", () => {
+    const words = (n: number, seed: string) => Array.from({ length: n }, (_, i) => `${seed}${i}`).join(" ");
+    const started = Date.now();
+    chooseText([{ title: "Huge", materialType: "pdf", content: words(900_000, "term") }], words(80_000, "term"));
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  it("recognises a syllabus uploaded from the phone app", async () => {
+    const student = newUser();
+    const course = await createCourse(student);
+    await addMaterial(student, course.id, { title: "Week 1", materialType: "notes", content: "Cells" });
+    await addMaterial(student, course.id, { title: "BIO101 Syllabus Fall", materialType: "pdf", content: "Exam on May 4" });
+    await chat(student, course.id);
+    expect(contextOf()).toContain("Syllabus:\nExam on May 4");
+    expect(contextOf()).toContain("Week 1 (notes):\nCells");
+  });
+
+  it("uses the student's own writing style for discussion posts only", async () => {
+    const alice = newUser();
+    const bob = newUser();
+    await db.insert(toneProfilesTable).values({ userId: alice, writingSample: "x", toneSummary: "Short, dry sentences." });
+    const ask = (userId: string, mode?: string) =>
+      request(app).post("/api/ai/chat").set(as(userId)).send({ mode, messages: [{ role: "user", content: "Write about sleep" }] });
+    await ask(alice, "discussion");
+    expect(contextOf()).toContain("Short, dry sentences.");
+    await ask(alice, "explain");
+    expect(contextOf()).not.toContain("Short, dry sentences.");
+    await ask(bob, "discussion");
+    expect(contextOf()).not.toContain("Short, dry sentences.");
+  });
+});
+
+describe("failed renewal payments", () => {
+  const report = (status: string, id: string) =>
+    request(app)
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "t=1,v1=verified-by-library")
+      .set("content-type", "application/json")
+      .send(JSON.stringify({ type: "customer.subscription.updated", data: { object: { id, status } } }))
+      .expect(200);
+  const load = async (id: string) => (await db.select().from(usersTable).where(eq(usersTable.id, id)))[0];
+
+  it("keeps premium for two weeks of retries, without extending it, and clears the end date once paid", async () => {
+    const student = newUser();
+    const sub = `sub_${student}`;
+    await db.insert(usersTable).values({ id: student, isPremium: true, stripeSubscriptionId: sub });
+    await report("past_due", sub);
+    const first = await load(student);
+    expect(hasActivePremium(first)).toBe(true);
+    expect(hasActivePremium(first, new Date(Date.now() + 15 * 86_400_000))).toBe(false);
+    await report("past_due", sub);
+    expect((await load(student)).premiumExpiresAt).toEqual(first.premiumExpiresAt);
+    await report("active", sub);
+    expect(await load(student)).toMatchObject({ isPremium: true, premiumExpiresAt: null });
+  });
+
+  it("gives nothing to an account whose premium was already off, and stops when Stripe gives up", async () => {
+    const student = newUser();
+    const sub = `sub_${student}`;
+    await db.insert(usersTable).values({ id: student, isPremium: false, stripeSubscriptionId: sub });
+    await report("past_due", sub);
+    expect(hasActivePremium(await load(student))).toBe(false);
+    await report("active", sub);
+    await report("unpaid", sub);
+    expect(hasActivePremium(await load(student))).toBe(false);
+  });
+});
+
+describe("reading a streamed answer", () => {
+  it("loses nothing wherever the network splits it", async () => {
+    const parts = ["Café ", "naïve — ", "the end."];
+    const bytes = new TextEncoder().encode([...parts.map((content) => ({ content })), { done: true }].map((d) => `data: ${JSON.stringify(d)}\n\n`).join(""));
+    for (let cut = 1; cut < bytes.length; cut++) {
+      const chunks = [bytes.slice(0, cut), bytes.slice(cut)];
+      const body = { getReader: () => ({ read: async () => ({ done: chunks.length === 0, value: chunks.shift() }) }) };
+      expect(await readAiAnswer(body, () => {})).toBe("Café naïve — the end.");
+    }
+  });
+
+  it("reports the server's error", async () => {
+    const chunks = [new TextEncoder().encode('data: {"error":"Please try again."}\n\n')];
+    const body = { getReader: () => ({ read: async () => ({ done: chunks.length === 0, value: chunks.shift() }) }) };
+    await expect(readAiAnswer(body, () => {})).rejects.toThrow("Please try again.");
   });
 });
