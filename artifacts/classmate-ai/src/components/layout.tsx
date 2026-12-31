@@ -230,15 +230,15 @@ function UserFooter() {
         >
           {email}
         </span>
-        <button
-          onClick={() => signOut({ redirectUrl: (import.meta.env.BASE_URL || "/") })}
-          className="w-6 h-6 flex items-center justify-center rounded-md transition-colors hover:text-foreground"
-          style={{ color: "hsl(220 14% 75%)" }}
-          title="Sign out"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-        </button>
       </div>
+      <button
+        onClick={() => signOut({ redirectUrl: (import.meta.env.BASE_URL || "/") })}
+        className="mt-2 w-full flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium text-foreground transition-all hover:brightness-110"
+        style={{ background: "hsl(258 14% 28%)", border: "1px solid hsl(258 12% 34%)" }}
+      >
+        <LogOut className="w-3.5 h-3.5" />
+        Sign out
+      </button>
     </div>
   );
 }
@@ -288,7 +288,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-background flex flex-col md:flex-row">
 
       {/* ── Desktop sidebar ── */}
-      <aside className="hidden md:flex w-60 border-r border-border flex-col h-screen shrink-0" style={{ background: "hsl(258 18% 15%)" }}>
+      <aside className="hidden md:flex w-60 border-r border-border flex-col h-screen sticky top-0 shrink-0" style={{ background: "hsl(258 18% 15%)" }}>
         <div className="flex flex-col gap-1 px-5 py-5 shrink-0" style={SIDEBAR_HEADER_STYLE}>
           {logoLink}
           <p className="text-[10px] font-semibold tracking-wide mt-0.5" style={{ color: "hsl(256 70% 82%)" }}>Your AI study companion</p>
