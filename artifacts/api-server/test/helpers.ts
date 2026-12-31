@@ -57,6 +57,8 @@ export const fakeOpenAI = {
 // production), and subscriptions.list answers from `stripe.liveSubscriptionFor`.
 export const stripe = {
   liveSubscriptionFor: null as string | null,
+  liveSubscriptionStatus: "active",
+  openCheckouts: [] as { id: string; customer: string }[],
   // Error code customers.del fails with, if any.
   deleteError: null as string | null,
   deletedCustomers: [] as string[],
@@ -66,7 +68,22 @@ export const stripe = {
 export const fakeStripeClient = {
   getStripeSync: async () => ({ processWebhook: async () => undefined }),
   getUncachableStripeClient: async () => ({
+    prices: { retrieve: async (id: string) => ({ id, active: true, recurring: { interval: "month" } }) },
+    checkout: {
+      sessions: {
+        list: async ({ customer }: { customer: string }) => ({ data: stripe.openCheckouts.filter((c) => c.customer === customer) }),
+        expire: async (id: string) => {
+          stripe.openCheckouts = stripe.openCheckouts.filter((c) => c.id !== id);
+        },
+        create: async ({ customer }: { customer: string }) => {
+          const id = `cs_${customer}_${Math.random()}`;
+          stripe.openCheckouts.push({ id, customer });
+          return { id, url: `https://checkout.stripe.com/${id}` };
+        },
+      },
+    },
     customers: {
+      create: async ({ metadata }: { metadata: { userId: string } }) => ({ id: `cus_${metadata.userId}` }),
       del: async (id: string) => {
         if (stripe.deleteError) throw Object.assign(new Error("Stripe error"), { code: stripe.deleteError });
         stripe.deletedCustomers.push(id);
@@ -90,7 +107,7 @@ export const fakeStripeClient = {
     },
     subscriptions: {
       list: async ({ customer }: { customer: string }) => ({
-        data: customer === stripe.liveSubscriptionFor ? [{ id: "sub_live_1", status: "active" }] : [],
+        data: customer === stripe.liveSubscriptionFor ? [{ id: "sub_live_1", status: stripe.liveSubscriptionStatus }] : [],
       }),
     },
   }),

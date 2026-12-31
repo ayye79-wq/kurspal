@@ -5,8 +5,11 @@ import type { Request, Response } from "express";
 import { clerkClient } from "@clerk/express";
 import { requireAuth } from "../middlewares/clerkAuthMiddleware";
 import { track } from "../lib/analytics";
+import { hasActivePremium, syncRevenueCatEntitlement, syncStripeEntitlement } from "../lib/premium";
 
 const router: IRouter = Router();
+
+const ALREADY_PREMIUM = "You already have Kurspal Premium on this account, so there is nothing to pay. Reload the page to use it.";
 
 router.get("/stripe/config", async (_req: Request, res: Response) => {
   try {
@@ -64,6 +67,32 @@ router.post("/stripe/checkout", requireAuth, async (req: Request, res: Response)
     const email = clerkUser.primaryEmailAddress?.emailAddress ?? null;
     const user = await stripeStorage.ensureUser(userId, email);
     if (!user) { res.status(500).json({ error: "Could not load user" }); return; }
+
+    // Nobody should pay twice. Asked from Stripe and the app stores directly, in case a purchase message was missed.
+    if (user.stripeCustomerId) {
+      // Close checkout pages left open in other tabs first, so only the newest one can still be paid.
+      const open = await stripe.checkout.sessions.list({ customer: user.stripeCustomerId, status: "open", limit: 100 });
+      for (const session of open.data) {
+        await stripe.checkout.sessions.expire(session.id).catch((err) => req.log.warn({ err }, "Could not close an old checkout"));
+      }
+      const { data: subs } = await stripe.subscriptions.list({ customer: user.stripeCustomerId, status: "all", limit: 100 });
+      if (subs.some((s) => s.status === "active" || s.status === "trialing")) {
+        await syncStripeEntitlement(user);
+        res.status(409).json({ error: ALREADY_PREMIUM, code: "already_premium" });
+        return;
+      }
+      if (subs.some((s) => s.status === "past_due" || s.status === "unpaid" || s.status === "paused")) {
+        res.status(409).json({
+          error: 'You already have a subscription, but its last payment didn\'t go through. Update your card under "Manage or cancel subscription" in the menu.',
+          code: "payment_failed",
+        });
+        return;
+      }
+    }
+    if (hasActivePremium(user) || (await syncRevenueCatEntitlement(userId))) {
+      res.status(409).json({ error: ALREADY_PREMIUM, code: "already_premium" });
+      return;
+    }
 
     // Get or create Stripe customer
     let customerId = user.stripeCustomerId;
