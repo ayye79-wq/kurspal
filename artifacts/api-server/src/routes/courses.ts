@@ -16,7 +16,11 @@ import { z } from "zod";
 import { requireAuth } from "../middlewares/clerkAuthMiddleware";
 
 const router: IRouter = Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const upload = multer({
+  storage: multer.memoryStorage(),
+  // An upload is one file with a title and a type; nothing nested.
+  limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 10, fieldNestingDepth: 0, fieldArrayIndexLimit: 0 } as multer.Options["limits"],
+});
 
 // Answers a refused file as JSON, which the apps show to the student.
 function receiveFile(req: Request, res: Response, next: NextFunction): void {

@@ -697,6 +697,12 @@ describe("AI cost limits", () => {
     expect((await ask(student, { messages: [{ role: "user", content: "a".repeat(39_000) }] })).status).toBe(200);
   });
 
+  it("refuses a huge list of messages before validating it", async () => {
+    const res = await ask(newUser(), { messages: Array.from({ length: 400_000 }, () => 1) });
+    expect(res.status).toBe(413);
+    expect(res.body.code).toBe("too_long");
+  });
+
   it("sends only the recent part of a very long chat", async () => {
     const messages = Array.from({ length: 41 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `M${i}. ${"x".repeat(5000)}` }));
     expect((await ask(newUser(), { messages })).status).toBe(200);

@@ -6,12 +6,18 @@ import type { Request, Response, NextFunction } from "express";
 export const MAX_QUESTION_CHARS = 40_000;
 /** Earlier chat messages sent along with the newest one, so long chats don't cost more and more. */
 export const MAX_CHAT_CHARS = 60_000;
+/** Far longer than any real chat. Checked before the messages are validated, because zod 3 can run out of memory on huge lists. */
+export const MAX_MESSAGES = 1_000;
 /** Applies to Premium too: far more than a person can read, but it stops a script. */
 export const MAX_REQUESTS = 60;
 export const REQUEST_WINDOW_MS = 10 * 60 * 1000;
 
 export function limitTextLength(req: Request, res: Response, next: NextFunction): void {
   const { messages, imageBase64: _photo, ...fields } = (req.body ?? {}) as Record<string, unknown>;
+  if (Array.isArray(messages) && messages.length > MAX_MESSAGES) {
+    res.status(413).json({ error: "This chat is too long. Please start a new one.", code: "too_long" });
+    return;
+  }
   const newest = Array.isArray(messages) ? (messages.at(-1) as { content?: unknown } | undefined)?.content : undefined;
   const length = [...Object.values(fields), newest].reduce<number>((sum, v) => sum + (typeof v === "string" ? v.length : 0), 0);
   if (length > MAX_QUESTION_CHARS) {
