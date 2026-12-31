@@ -61,7 +61,7 @@ export function AiConsentModal({ open, onAccept }: AiConsentModalProps) {
   return (
     <Dialog open={open} onOpenChange={() => {}}>
       <DialogContent
-        className="max-w-sm p-0 overflow-hidden gap-0 [&>button]:hidden"
+        className="max-w-sm p-0 gap-0 [&>button]:hidden"
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >

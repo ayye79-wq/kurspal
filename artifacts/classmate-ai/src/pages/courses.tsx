@@ -23,7 +23,7 @@ import {
   AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { format } from "date-fns";
-import { textColor } from "@/lib/utils";
+import { failureReason, textColor } from "@/lib/utils";
 
 type HeroMode = "explain" | "discussion" | "assignment";
 
@@ -79,6 +79,7 @@ export default function CoursesPage() {
   const [, setLocation] = useLocation();
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [showColors, setShowColors] = useState(false);
   const [newCourse, setNewCourse] = useState({ name: "", instructor: "", term: "", description: "", color: "#7c5cfc" });
 
   // "Add course" in the sidebar links here with ?new=1, also when this page is already open.
@@ -155,11 +156,12 @@ export default function CoursesPage() {
       onSuccess: (created) => {
         toast({ title: "Course added" });
         setIsCreateOpen(false);
+        setShowColors(false);
         setNewCourse({ name: "", instructor: "", term: "", description: "", color: "#7c5cfc" });
         queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
         setLocation(`/courses/${created.id}`);
       },
-      onError: () => toast({ title: "Failed to create course", variant: "destructive" }),
+      onError: (err) => toast({ title: "Couldn't add the course", description: failureReason(err), variant: "destructive" }),
     });
   };
 
@@ -169,7 +171,7 @@ export default function CoursesPage() {
         toast({ title: "Course deleted" });
         queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
       },
-      onError: () => toast({ title: "Failed to delete", variant: "destructive" }),
+      onError: (err) => toast({ title: "Couldn't delete the course", description: failureReason(err), variant: "destructive" }),
     });
   };
 
@@ -185,7 +187,7 @@ export default function CoursesPage() {
   }
 
   const addCourseDialog = (
-    <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+    <Dialog open={isCreateOpen} onOpenChange={(open) => { setIsCreateOpen(open); setShowColors(false); }}>
       <DialogContent>
         <DialogHeader>
           <div className="flex items-center gap-3">
@@ -226,9 +228,14 @@ export default function CoursesPage() {
             <Label className="text-xs font-semibold uppercase tracking-wide" style={{ color: "hsl(220 14% 79%)" }}>Description <span className="font-normal normal-case tracking-normal" style={{ color: "hsl(220 14% 76%)" }}>(optional)</span></Label>
             <Textarea placeholder="A quick note about what this course covers…" value={newCourse.description} onChange={e => setNewCourse({ ...newCourse, description: e.target.value })} className="resize-none h-20" style={{ background: "hsl(258 16% 18%)", borderColor: "hsl(258 12% 32%)" }} />
           </div>
-          <div className="space-y-2">
-            <Label className="text-xs font-semibold uppercase tracking-wide" style={{ color: "hsl(220 14% 79%)" }}>Course color</Label>
-            <div className="flex flex-wrap gap-2.5">
+          <div>
+            <button type="button" aria-expanded={showColors} onClick={() => setShowColors(!showColors)}
+              className="flex items-center gap-2 py-1 text-sm" style={{ color: "hsl(220 14% 79%)" }}>
+              <span className="w-4 h-4 rounded-full" style={{ backgroundColor: newCourse.color }} />
+              Change color
+              <ChevronRight className={`w-3.5 h-3.5 transition-transform ${showColors ? "rotate-90" : ""}`} />
+            </button>
+            {showColors && <div className="flex flex-wrap gap-2.5 pt-3 pl-1">
               {COLORS.map(color => (
                 <button key={color} type="button" aria-label={color}
                   onClick={() => setNewCourse({ ...newCourse, color })}
@@ -242,13 +249,13 @@ export default function CoursesPage() {
                   }}
                 />
               ))}
-            </div>
+            </div>}
           </div>
         </div>
         <DialogFooter>
           <button
-            onClick={() => setIsCreateOpen(false)}
-            className="px-4 py-2 rounded-xl text-sm font-medium transition-colors"
+            onClick={() => { setIsCreateOpen(false); setShowColors(false); }}
+            className="px-4 py-3 sm:py-2 rounded-xl text-sm font-medium transition-colors"
             style={{ background: "hsl(258 14% 28%)", border: "1px solid hsl(258 12% 34%)", color: "hsl(220 14% 80%)" }}
             onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 20% 88%)"; }}
             onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 14% 80%)"; }}
@@ -258,7 +265,7 @@ export default function CoursesPage() {
           <button
             onClick={handleCreate}
             disabled={!newCourse.name || createCourse.isPending}
-            className="flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-bold text-white transition-all hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+            className="flex items-center justify-center gap-2 px-5 py-3 sm:py-2 rounded-xl text-sm font-bold text-white transition-all hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0"
             style={{ background: "linear-gradient(135deg, #7c5cfc 0%, #5037c8 100%)", boxShadow: "0 4px 16px hsl(256 90% 67% / 0.35)" }}
           >
             {createCourse.isPending ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Adding…</> : <><BookOpen className="w-3.5 h-3.5" /> Add Course</>}
@@ -427,7 +434,7 @@ export default function CoursesPage() {
               {courses && courses.length > 0 ? `${courses.length} course${courses.length !== 1 ? "s" : ""} · Kurspal learns as you study` : "Add a course to get started"}
             </p>
           </div>
-          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+          <Dialog open={isCreateOpen} onOpenChange={(open) => { setIsCreateOpen(open); setShowColors(false); }}>
             <DialogTrigger asChild>
               <button
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold transition-all duration-200 hover:-translate-y-px active:scale-[0.97]"
