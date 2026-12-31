@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { readFileSync } from "node:fs";
 import { ai, fakeClerk, fakeOpenAI, fakeStripeClient, stripe } from "./helpers";
@@ -623,5 +623,59 @@ describe("reading a streamed answer", () => {
     const chunks = [new TextEncoder().encode('data: {"error":"Please try again."}\n\n')];
     const body = { getReader: () => ({ read: async () => ({ done: chunks.length === 0, value: chunks.shift() }) }) };
     await expect(readAiAnswer(body, () => {})).rejects.toThrow("Please try again.");
+  });
+});
+
+describe("subscribing on the website", () => {
+  const subscribe = (userId: string) => request(app).post("/api/stripe/checkout").set(as(userId)).send({ priceId: "price_month" });
+  afterEach(() => {
+    stripe.liveSubscriptionFor = null;
+    stripe.liveSubscriptionStatus = "active";
+    stripe.openCheckouts = [];
+  });
+
+  it("opens checkout for a new student, and again after an old subscription ended", async () => {
+    const student = newUser();
+    expect((await subscribe(student)).body.url).toContain("checkout.stripe.com");
+    stripe.liveSubscriptionFor = `cus_${student}`;
+    stripe.liveSubscriptionStatus = "canceled";
+    expect((await subscribe(student)).status).toBe(200);
+  });
+
+  it("leaves only the newest checkout page payable", async () => {
+    const student = newUser();
+    await subscribe(student);
+    await subscribe(student);
+    expect(stripe.openCheckouts).toHaveLength(1);
+  });
+
+  it("refuses a second subscription, also when the first purchase message was missed", async () => {
+    const student = newUser();
+    await db.insert(usersTable).values({ id: student, stripeCustomerId: `cus_${student}` });
+    stripe.liveSubscriptionFor = `cus_${student}`;
+    const res = await subscribe(student);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("already_premium");
+    expect(stripe.openCheckouts).toHaveLength(0);
+    const [row] = await db.select().from(usersTable).where(eq(usersTable.id, student));
+    expect(hasActivePremium(row)).toBe(true);
+  });
+
+  it("sends a student whose payment failed to their card settings instead", async () => {
+    const student = newUser();
+    await db.insert(usersTable).values({ id: student, stripeCustomerId: `cus_${student}`, stripeSubscriptionId: "sub_live_1" });
+    stripe.liveSubscriptionFor = `cus_${student}`;
+    stripe.liveSubscriptionStatus = "past_due";
+    const res = await subscribe(student);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("payment_failed");
+  });
+
+  it("refuses when Premium was bought in the phone app, until it runs out", async () => {
+    const student = newUser();
+    await db.insert(usersTable).values({ id: student, isPremium: true, premiumExpiresAt: new Date(Date.now() + 86_400_000) });
+    expect((await subscribe(student)).status).toBe(409);
+    await db.update(usersTable).set({ premiumExpiresAt: new Date(Date.now() - 1000) }).where(eq(usersTable.id, student));
+    expect((await subscribe(student)).status).toBe(200);
   });
 });
