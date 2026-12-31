@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ClerkProvider, SignIn, SignUp, useClerk, useAuth } from "@clerk/react";
+import { ClerkProvider, RedirectToSignIn, SignIn, SignUp, useClerk, useAuth } from "@clerk/react";
 import { MonitoringIdentity } from "./lib/monitoring";
 import { dark } from "@clerk/themes";
 import { Switch, Route, useLocation, Router as WouterRouter, Redirect } from "wouter";
@@ -154,10 +154,11 @@ function AuthenticatedApp() {
     if (cleanPath === "" || cleanPath === "/") {
       return <LandingPage />;
     }
-    // Guests can browse the app — sign-in is only prompted on upgrade/save
+    // Nothing in the app can be loaded or saved without an account. Clerk brings them back here after.
+    return <RedirectToSignIn />;
   }
 
-  if (isSignedIn && !onboarded) {
+  if (!onboarded) {
     return <Onboarding onComplete={() => setOnboarded(true)} />;
   }
 
