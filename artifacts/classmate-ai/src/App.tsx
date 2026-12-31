@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { getListCoursesQueryKey, useListCourses } from "@workspace/api-client-react";
 import { ClerkProvider, RedirectToSignIn, SignIn, SignUp, useClerk, useAuth } from "@clerk/react";
 import { MonitoringIdentity } from "./lib/monitoring";
 import { dark } from "@clerk/themes";
@@ -106,6 +107,8 @@ function ClerkQueryClientCacheInvalidator() {
       const userId = user?.id ?? null;
       if (prevUserIdRef.current !== undefined && prevUserIdRef.current !== userId) {
         qc.clear();
+        // Unsaved work on the Write page belongs to the student who left.
+        for (const key of Object.keys(sessionStorage)) if (key.startsWith("kurspal_write_")) sessionStorage.removeItem(key);
       }
       prevUserIdRef.current = userId;
     });
@@ -136,17 +139,31 @@ function AuthenticatedApp() {
   const [location] = useLocation();
   const [onboarded, setOnboarded] = useState(() => !!localStorage.getItem("kurspal_onboarded"));
   const { accepted: aiConsented, accept: acceptAi } = useAiConsent();
+  const qc = useQueryClient();
+  // The welcome steps are for new students, not for someone's second device.
+  const [isNew, setIsNew] = useState(false);
+  const { data: courses, isError: coursesFailed } = useListCourses({
+    query: { enabled: !!isSignedIn && !onboarded, queryKey: getListCoursesQueryKey() },
+  });
+  useEffect(() => {
+    if (onboarded || isNew || !courses) return;
+    if (courses.length === 0) return setIsNew(true);
+    localStorage.setItem("kurspal_onboarded", "1");
+    setOnboarded(true);
+  }, [onboarded, isNew, courses]);
+
+  const spinner = (
+    <div className="flex min-h-[100dvh] items-center justify-center" style={{ background: "#1e202b" }}>
+      <div className="w-6 h-6 rounded-full border-2 border-[#7c5cfc] border-t-transparent animate-spin" />
+    </div>
+  );
 
   if (!isLoaded) {
     // New visitors already see the homepage the server sent; keep it instead of flashing a spinner.
     // Clerk sets __client_uat to a non-zero time while someone is signed in.
     const hasSession = /(?:^|;\s*)__client_uat(?:_\w+)?=[1-9]/.test(document.cookie);
     if (location === "/" && !hasSession) return <LandingPage />;
-    return (
-      <div className="flex min-h-[100dvh] items-center justify-center" style={{ background: "#1e202b" }}>
-        <div className="w-6 h-6 rounded-full border-2 border-[#7c5cfc] border-t-transparent animate-spin" />
-      </div>
-    );
+    return spinner;
   }
 
   if (!isSignedIn) {
@@ -158,9 +175,20 @@ function AuthenticatedApp() {
     return <RedirectToSignIn />;
   }
 
-  if (!onboarded) {
-    return <Onboarding onComplete={() => setOnboarded(true)} />;
+  if (!onboarded && isNew) {
+    return (
+      <>
+        <AiConsentModal open={!aiConsented} onAccept={acceptAi} />
+        <Onboarding
+          onComplete={() => {
+            qc.invalidateQueries({ queryKey: getListCoursesQueryKey() });
+            setOnboarded(true);
+          }}
+        />
+      </>
+    );
   }
+  if (!onboarded && !coursesFailed) return spinner;
 
   return (
     <>

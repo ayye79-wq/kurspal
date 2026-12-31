@@ -72,6 +72,7 @@ catalogs:
 
 overrides:
   '@clerk/shared>js-cookie': ^3.0.7
+  stripe-replit-sync>ws: ^8.23.4
   body-parser>qs: ^6.16.1
   express>body-parser: ^2.4.0
   express>proxy-addr: ^2.0.8
@@ -1119,7 +1120,7 @@ importers:
     dependencies:
       openai:
         specifier: ^6.27.0
-        version: 6.35.0(ws@8.20.0)(zod@4.3.6)
+        version: 6.35.0(ws@8.23.4)(zod@4.3.6)
       p-limit:
         specifier: ^7.3.0
         version: 7.3.0
@@ -8122,6 +8123,18 @@ packages:
       utf-8-validate:
         optional: true
 
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   xcode@3.0.1:
     resolution: {integrity: sha512-kCz5k7J7XbJtjABOvkc5lJmkiDh8VhjVCGNiqdKCscmVpdVUpEAyXv1xmCLkQJ5dsHqx3IPO4XW+NTDhU/fatA==}
     engines: {node: '>=10.0.0'}
@@ -14693,9 +14706,9 @@ snapshots:
       is-docker: 2.2.1
       is-wsl: 2.2.0
 
-  openai@6.35.0(ws@8.20.0)(zod@4.3.6):
+  openai@6.35.0(ws@8.23.4)(zod@4.3.6):
     optionalDependencies:
-      ws: 8.20.0
+      ws: 8.23.4
       zod: 4.3.6
 
   openid-client@6.8.4:
@@ -15902,7 +15915,7 @@ snapshots:
       pg: 8.20.0
       pg-node-migrations: 0.0.8
       stripe: 22.1.0(@types/node@25.3.5)
-      ws: 8.20.0
+      ws: 8.23.4
       yesql: 7.0.0
     transitivePeerDependencies:
       - bufferutil
@@ -16642,6 +16655,8 @@ snapshots:
   ws@8.18.3: {}
 
   ws@8.20.0: {}
+
+  ws@8.23.4: {}
 
   xcode@3.0.1:
     dependencies:

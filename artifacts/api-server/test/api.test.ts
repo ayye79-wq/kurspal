@@ -40,6 +40,7 @@ beforeEach(() => {
   ai.fail = false;
   ai.ownStory = false;
   ai.cutOff = false;
+  ai.tooLong = false;
   ai.answer = "Here is an answer.";
   ai.calls = [];
 });
@@ -70,6 +71,18 @@ describe("course list", () => {
     expect(list).toHaveLength(2);
     expect(list.find((c) => c.id === biology.id)).toMatchObject({ name: "Biology", materialCount: 2, assignmentCount: 1 });
     expect(list.find((c) => c.id === empty.id)).toMatchObject({ materialCount: 0, assignmentCount: 0 });
+  });
+});
+
+describe("editing a course", () => {
+  it("changes only what was sent, only for its owner, and refuses an empty change", async () => {
+    const alice = newUser();
+    const { id } = await createCourse(alice, "Biology");
+    const edit = (user: string, change: object) => request(app).put(`/api/courses/${id}`).set(as(user)).send(change);
+    expect((await edit(alice, { term: "Fall" })).body).toMatchObject({ name: "Biology", term: "Fall" });
+    expect((await edit(alice, { term: "" })).body.term).toBe("");
+    expect((await edit(alice, {})).status).toBe(400);
+    expect((await edit(newUser(), { name: "Mine" })).status).toBe(404);
   });
 });
 
@@ -621,6 +634,21 @@ describe("reading a streamed answer", () => {
       const body = { getReader: () => ({ read: async () => ({ done: chunks.length === 0, value: chunks.shift() }) }) };
       expect(await readAiAnswer(body, () => {})).toBe("Café naïve — the end.");
     }
+  });
+
+  it("says when the answer hit the length limit", async () => {
+    const alice = newUser();
+    const { id } = await createCourse(alice);
+    const send = () => request(app).post("/api/ai/chat").set(as(alice)).send({ courseId: id, messages: [{ role: "user", content: "Hello" }] });
+    const readAll = async (text: string) => {
+      const chunks = [new TextEncoder().encode(text)];
+      const onCutOff = vi.fn();
+      const answer = await readAiAnswer({ getReader: () => ({ read: async () => ({ done: chunks.length === 0, value: chunks.shift() }) }) }, () => {}, onCutOff);
+      return { answer, cutOffs: onCutOff.mock.calls.length };
+    };
+    expect(await readAll((await send()).text)).toEqual({ answer: "Here is an answer.", cutOffs: 0 });
+    ai.tooLong = true;
+    expect(await readAll((await send()).text)).toEqual({ answer: "Here is an answer.", cutOffs: 1 });
   });
 
   it("reports the server's error", async () => {

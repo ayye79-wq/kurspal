@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useCreateCourse } from "@workspace/api-client-react";
-import { useSSE } from "@/hooks/use-sse";
+import { useSSE, DailyLimitError, reasonOf } from "@/hooks/use-sse";
+import { failureReason } from "@/lib/utils";
 import { ExplainOutput } from "@/components/explain-output";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +39,8 @@ export function Onboarding({ onComplete }: OnboardingProps) {
   const [semester, setSemester] = useState("");
   const [createdCourseId, setCreatedCourseId] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
-  const [explainDone, setExplainDone] = useState(false);
+  const [explained, setExplained] = useState(false);
+  const [problem, setProblem] = useState("");
   const [, setLocation] = useLocation();
 
   const createCourse = useCreateCourse();
@@ -78,34 +80,44 @@ export function Onboarding({ onComplete }: OnboardingProps) {
       { data: { name: courseName.trim(), instructor: instructor.trim() || undefined, term: semester.trim() || undefined, color } },
       {
         onSuccess: (course) => {
+          setProblem("");
           setCreatedCourseId(course.id);
           setScreen(3);
         },
-        onError: () => setScreen(3),
+        onError: (err) => setProblem(`Couldn't add the course. ${failureReason(err)}`),
       }
     );
   };
 
   const handleExplain = async () => {
     if (!notes.trim() || isStreaming) return;
-    await stream("/api/ai/chat", {
-      courseId: createdCourseId ?? undefined,
-      mode: "explain",
-      messages: [{ role: "user", content: notes }],
-    });
-    setExplainDone(true);
+    setProblem("");
+    try {
+      await stream("/api/ai/chat", {
+        courseId: createdCourseId ?? undefined,
+        mode: "explain",
+        messages: [{ role: "user", content: notes }],
+      });
+      setExplained(true);
+    } catch (e) {
+      setProblem(
+        e instanceof DailyLimitError
+          ? "You've used today's free AI requests. They come back at midnight."
+          : `The answer didn't come through. ${reasonOf(e) ?? "Check your connection and try again."}`,
+      );
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-background flex flex-col items-center justify-center p-6 animate-in fade-in duration-300">
+    <div className="fixed inset-0 z-50 bg-background flex flex-col overflow-y-auto p-6 animate-in fade-in duration-300">
 
       {/* Logo */}
-      <div className="absolute top-6 left-6 flex items-center gap-2">
+      <div className="shrink-0 flex items-center gap-2 mb-6">
         <img src="/kurspal-logo.png" alt="Kurspal" className="h-8 w-8 rounded-lg" />
         <span className="text-sm font-semibold tracking-tight">Kurspal</span>
       </div>
 
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-md m-auto">
         <ProgressDots current={screen} />
 
         {/* ── Screen 1: Promise ── */}
@@ -128,7 +140,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
             <Button size="lg" className="w-full text-base h-12" onClick={() => setScreen(2)}>
               Get started <ArrowRight className="w-4 h-4 ml-2" />
             </Button>
-            <p className="text-center text-xs text-muted-foreground mt-4">Free to use · No account required · Takes ~30 seconds</p>
+            <p className="text-center text-xs text-muted-foreground mt-4">Free to start · Takes about 30 seconds</p>
           </div>
         )}
 
@@ -162,6 +174,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
               </div>
             </div>
 
+            {problem && <p role="alert" className="text-sm text-red-400 mb-3">{problem}</p>}
             <Button
               size="lg"
               className="w-full h-12 text-base mb-3"
@@ -174,7 +187,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
               }
             </Button>
             <button
-              onClick={() => setScreen(3)}
+              onClick={() => { setProblem(""); setScreen(3); }}
               className="w-full text-center text-sm text-muted-foreground hover:text-foreground transition-colors py-1"
             >
               Skip for now
@@ -185,7 +198,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
         {/* ── Screen 3: Paste & Explain ── */}
         {screen === 3 && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-400">
-            {!explainContent && !isStreaming && (
+            {!explained && !isStreaming && (
               <>
                 <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6" style={{ background: "hsl(256 90% 67% / 0.12)", border: "1px solid hsl(256 90% 67% / 0.2)" }}>
                   <Sparkles className="w-6 h-6 text-primary-soft" />
@@ -195,7 +208,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
               </>
             )}
 
-            {!explainContent && !isStreaming && (
+            {!explained && !isStreaming && (
               <>
                 <Textarea
                   placeholder="Paste your notes here…"
@@ -221,6 +234,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
                     ))}
                   </ul>
                 </div>
+                {problem && <p role="alert" className="text-sm text-red-400 mb-3">{problem}</p>}
                 <Button
                   size="lg"
                   className="w-full h-12 text-base"
@@ -238,7 +252,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
               </>
             )}
 
-            {(isStreaming || explainContent) && (
+            {(isStreaming || explained) && (
               <div className="animate-in fade-in duration-300">
                 <div className="flex items-center gap-2 mb-4">
                   <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: "hsl(256 90% 67% / 0.12)" }}>
@@ -261,7 +275,7 @@ export function Onboarding({ onComplete }: OnboardingProps) {
                   </div>
                 )}
 
-                {explainDone && (
+                {explained && (
                   <Button
                     size="lg"
                     className="w-full h-12 text-base animate-in fade-in duration-500"

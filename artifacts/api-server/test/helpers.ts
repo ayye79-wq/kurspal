@@ -25,6 +25,8 @@ export const ai = {
   fail: false,
   // The answer stops halfway, as when the student leaves.
   cutOff: false,
+  // The answer hits the AI's length limit.
+  tooLong: false,
   // Milliseconds an answer takes.
   delay: 0,
   // Answer to "does this prompt ask for the student's own story?"
@@ -38,7 +40,7 @@ async function* fakeStream() {
   if (ai.delay) await new Promise((r) => setTimeout(r, ai.delay));
   yield { choices: [{ delta: { content: ai.answer } }], usage: null };
   if (ai.cutOff) return;
-  yield { choices: [{ delta: {}, finish_reason: "stop" }], usage: null };
+  yield { choices: [{ delta: {}, finish_reason: ai.tooLong ? "length" : "stop" }], usage: null };
   yield { choices: [], usage: { prompt_tokens: 120, completion_tokens: 30 } };
 }
 

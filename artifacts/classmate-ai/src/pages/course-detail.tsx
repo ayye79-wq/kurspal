@@ -7,6 +7,8 @@ import {
   useCreateAssignment,
   useSaveDraft,
   getGetCourseQueryKey,
+  getListAssignmentsQueryKey,
+  getListCoursesQueryKey,
 } from "@workspace/api-client-react";
 import { useSSE, DailyLimitError, reasonOf, refusal } from "@/hooks/use-sse";
 import { PaywallModal, type PaywallFeature } from "@/components/paywall-modal";
@@ -31,6 +33,8 @@ import {
   Camera, X, ScanLine, ImageIcon, History, MessageSquarePlus,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { LoadError } from "@/components/load-error";
+import { RichText } from "@/components/rich-text";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
@@ -40,7 +44,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
   AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { textColor } from "@/lib/utils";
+import { copyText, failureReason, textColor } from "@/lib/utils";
 
 type Message = { role: "user" | "assistant"; content: string; mode?: string };
 type Mode = "chat" | "explain" | "discussion" | "assignment";
@@ -70,7 +74,7 @@ function CourseDetail({ id }: { id: string | undefined }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: course, isLoading } = useGetCourse(courseId, {
+  const { data: course, isLoading, error: courseError, refetch, isFetching } = useGetCourse(courseId, {
     query: { enabled: !!courseId, queryKey: getGetCourseQueryKey(courseId) },
   });
 
@@ -328,8 +332,11 @@ function CourseDetail({ id }: { id: string | undefined }) {
     }, 350);
   };
 
-  const copyMessage = (text: string, idx: number) => {
-    navigator.clipboard.writeText(text);
+  const copyMessage = async (text: string, idx: number) => {
+    if (!(await copyText(text))) {
+      toast({ title: "Couldn't copy", description: "Select the text and copy it yourself.", variant: "destructive" });
+      return;
+    }
     setCopiedIdx(idx);
     setTimeout(() => setCopiedIdx(null), 2000);
   };
@@ -386,6 +393,11 @@ function CourseDetail({ id }: { id: string | undefined }) {
     await ask(messages.slice(0, answer ? -2 : -1), question, answer);
   };
 
+  const refreshCourse = () => {
+    queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
+    queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
+  };
+
   // ── Save discussion ───────────────────────────────────────────────
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveTitle, setSaveTitle] = useState("");
@@ -408,30 +420,31 @@ function CourseDetail({ id }: { id: string | undefined }) {
         data: { title: saveTitle, prompt: answerToSave.question, courseId, subject: course?.name },
       })).id;
       await saveDraft.mutateAsync({ id: savedEntryId.current, data: { content: answerToSave.answer, draftType: "initial" } });
-      toast({ title: "Saved to My Work" });
+      toast({ title: "Saved. Find it under Saved." });
       setSaveOpen(false); setSaveTitle("");
-      queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
-    } catch {
-      toast({ title: "Failed to save", description: "Please try again.", variant: "destructive" });
+      refreshCourse();
+      queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey() });
+    } catch (err) {
+      toast({ title: "Couldn't save it", description: failureReason(err), variant: "destructive" });
     }
   };
 
   // ── Materials ─────────────────────────────────────────────────────
   const [matOpen, setMatOpen] = useState(false);
   const [matTitle, setMatTitle] = useState("");
-  const [matType, setMatType] = useState("syllabus");
+  const hasSyllabus = (course?.materials ?? []).some(m => m.materialType === "syllabus");
+  const [pickedType, setMatType] = useState<string | null>(null);
+  const matType = pickedType ?? (hasSyllabus ? "lecture_notes" : "syllabus");
   const [matContent, setMatContent] = useState("");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
 
-  const resetMat = () => { setMatTitle(""); setMatType("syllabus"); setMatContent(""); setUploadFile(null); };
+  const resetMat = () => { setMatTitle(""); setMatType(null); setMatContent(""); setUploadFile(null); };
 
   const chooseFile = (file: File | null) => {
     setUploadFile(file);
     if (file && !matTitle) setMatTitle(file.name.replace(/\.[^.]+$/, ""));
   };
-
-  const hasSyllabus = (course?.materials ?? []).some(m => m.materialType === "syllabus");
 
   const handleAddText = () => {
     if (!matTitle || !matContent) return;
@@ -439,9 +452,9 @@ function CourseDetail({ id }: { id: string | undefined }) {
       onSuccess: () => {
         toast({ title: "Added — your classmate has read it" });
         setMatOpen(false); resetMat();
-        queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
+        refreshCourse();
       },
-      onError: () => toast({ title: "Failed to add", variant: "destructive" }),
+      onError: (err) => toast({ title: "Couldn't add it", description: failureReason(err), variant: "destructive" }),
     });
   };
 
@@ -455,14 +468,14 @@ function CourseDetail({ id }: { id: string | undefined }) {
       if (!res.ok) {
         // The server says what's wrong with the file, e.g. that it is locked or scanned.
         const { error } = await res.json().catch(() => ({})) as { error?: string };
-        toast({ title: "Upload failed", description: error, variant: "destructive" });
+        toast({ title: "Upload failed", description: error ?? failureReason(res), variant: "destructive" });
         return;
       }
       toast({ title: "Uploaded" });
       setMatOpen(false); resetMat();
-      queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
-    } catch {
-      toast({ title: "Upload failed", variant: "destructive" });
+      refreshCourse();
+    } catch (err) {
+      toast({ title: "Upload failed", description: failureReason(err), variant: "destructive" });
     } finally { setIsUploading(false); }
   };
 
@@ -470,8 +483,9 @@ function CourseDetail({ id }: { id: string | undefined }) {
     deleteMaterial.mutate({ courseId, materialId }, {
       onSuccess: () => {
         toast({ title: "Removed" });
-        queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
+        refreshCourse();
       },
+      onError: (err) => toast({ title: "Couldn't remove it", description: failureReason(err), variant: "destructive" }),
     });
   };
 
@@ -487,6 +501,10 @@ function CourseDetail({ id }: { id: string | undefined }) {
     );
   }
 
+  if (!course && (courseError as { status?: number } | null)?.status !== 404) {
+    return <LoadError what="this course" error={courseError} onRetry={() => refetch()} retrying={isFetching} />;
+  }
+
   if (!course) {
     return (
       <div className="text-center py-20">
@@ -497,7 +515,7 @@ function CourseDetail({ id }: { id: string | undefined }) {
   }
 
   const accent = course.color || "#6B8F71";
-  const recentWork = (course.assignments ?? []).slice(-3).reverse();
+  const recentWork = (course.assignments ?? []).slice(0, 3); // The server sends the newest first.
 
   return (
     <div className="max-w-2xl space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-16">
@@ -681,12 +699,12 @@ function CourseDetail({ id }: { id: string | undefined }) {
                           msg.mode === "discussion" ? "text-emerald-500" : "text-orange-500"
                         }`}>{msg.mode} →</div>
                       )}
-                      <div className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${
+                      <div className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
                         msg.role === "user"
-                          ? "bg-primary text-primary-foreground rounded-tr-sm"
+                          ? "bg-primary text-primary-foreground rounded-tr-sm whitespace-pre-wrap"
                           : "bg-muted/40 text-foreground rounded-tl-sm"
                       }`}>
-                        {msg.content}
+                        {msg.role === "user" ? msg.content : <RichText text={msg.content} />}
                       </div>
                       {msg.role === "assistant" && (
                         <div className="mt-1.5 space-y-1.5">
@@ -751,7 +769,7 @@ function CourseDetail({ id }: { id: string | undefined }) {
                   </div>
                   <div className="max-w-[85%] px-4 py-2.5 rounded-2xl rounded-tl-sm text-sm leading-relaxed bg-muted/40 text-foreground whitespace-pre-wrap">
                     {streamingContent
-                      ? <>{streamingContent}<span className="animate-pulse ml-0.5">▋</span></>
+                      ? <RichText text={streamingContent} streaming />
                       : <span className="flex items-center gap-1.5 text-muted-foreground"><Loader2 className="w-3 h-3 animate-spin"/>{LOADING_MSGS[loadingMsgIdx]}</span>
                     }
                   </div>
@@ -1189,7 +1207,7 @@ function CourseDetail({ id }: { id: string | undefined }) {
       </Card>
 
       {/* ── Materials (compact, collapsible) ── */}
-      {hasSyllabus && (
+      {(course.materials ?? []).length > 0 && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Uploaded Materials</p>
@@ -1209,7 +1227,7 @@ function CourseDetail({ id }: { id: string | undefined }) {
                 </div>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <button className="opacity-0 group-hover:opacity-60 hover:!opacity-100 text-muted-foreground hover:text-destructive transition-all text-sm leading-none shrink-0">×</button>
+                    <button aria-label={`Remove ${mat.title}`} className="-my-1.5 -mr-1.5 w-9 h-9 flex items-center justify-center rounded-full text-muted-foreground hover:text-destructive transition-colors shrink-0"><X className="w-4 h-4"/></button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader><AlertDialogTitle>Remove "{mat.title}"?</AlertDialogTitle><AlertDialogDescription>It won't be used for context anymore.</AlertDialogDescription></AlertDialogHeader>
@@ -1326,7 +1344,7 @@ function CourseDetail({ id }: { id: string | undefined }) {
       {/* Save draft dialog */}
       <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Save to My Work</DialogTitle><DialogDescription>Give it a name to find it later.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Save this answer</DialogTitle><DialogDescription>Give it a name to find it later.</DialogDescription></DialogHeader>
           <div className="px-6 py-5 space-y-2">
             <Label>Title</Label>
             <Input placeholder="e.g. Week 3 Discussion" value={saveTitle} onChange={e => setSaveTitle(e.target.value)} onKeyDown={e => e.key === "Enter" && saveTitle && handleSave()} autoFocus/>

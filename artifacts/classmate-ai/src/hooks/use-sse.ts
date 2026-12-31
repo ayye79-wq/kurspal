@@ -1,5 +1,6 @@
 import { readAiAnswer } from "@workspace/api-client-react";
 import { useState, useCallback, useRef } from "react";
+import { toast } from "@/hooks/use-toast";
 
 export class DailyLimitError extends Error {
   constructor() {
@@ -49,7 +50,8 @@ export function useSSE() {
       if (!response.body) throw new Error("No body");
 
       onResponse?.(response);
-      return await readAiAnswer(response.body, setContent);
+      return await readAiAnswer(response.body, setContent, () =>
+        toast({ title: "This answer was cut short", description: "It reached the length limit. Ask for the rest, or for a shorter answer." }));
     } catch (e: any) {
       if (e.name !== "AbortError") {
         console.error("SSE error", e);

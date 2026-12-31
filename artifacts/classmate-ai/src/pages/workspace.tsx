@@ -1,7 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useAuth } from "@clerk/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useSSE, DailyLimitError, reasonOf } from "@/hooks/use-sse";
 import { PaywallModal, type PaywallFeature } from "@/components/paywall-modal";
-import { useGetToneProfile, useCreateAssignment, useSaveDraft, useGetCourse, getGetCourseQueryKey } from "@workspace/api-client-react";
+import { useGetToneProfile, useCreateAssignment, useSaveDraft, useGetCourse, useListCourses, getGetCourseQueryKey, getListAssignmentsQueryKey, getListCoursesQueryKey } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -10,9 +12,41 @@ import { useToast } from "@/hooks/use-toast";
 import { Loader2, ArrowRight, Sparkles, Copy, Check, Save, RotateCcw, Mic } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { useSearch, Link } from "wouter";
-import { textColor } from "@/lib/utils";
+import { copyText, failureReason, textColor } from "@/lib/utils";
+import { RichText } from "@/components/rich-text";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Step = "input" | "analyzing" | "analyzed" | "drafting" | "drafted";
+
+/** Everything on this page. Kept for this tab, so looking something up elsewhere doesn't throw it away. */
+interface Work {
+  step: Step;
+  courseId: number | null;
+  subject: string;
+  prompt: string;
+  analysis: string;
+  direction: string;
+  draft: string;
+  classmatePost: string;
+  reply: string;
+}
+const EMPTY: Work = { step: "input", courseId: null, subject: "", prompt: "", analysis: "", direction: "", draft: "", classmatePost: "", reply: "" };
+const PREFILL = "classmate_prefill_prompt"; // Set by "Continue working" on a saved item.
+
+function startingWork(key: string, courseId: number | null): Work {
+  const prefill = sessionStorage.getItem(PREFILL);
+  if (prefill) return { ...EMPTY, prompt: prefill, courseId };
+  try {
+    const kept = { ...EMPTY, ...JSON.parse(sessionStorage.getItem(key) ?? "{}") } as Work;
+    // An answer that was still arriving is gone, so go back to the button that asks for it.
+    if (kept.step === "analyzing") kept.step = "input";
+    if (kept.step === "drafting") kept.step = "analyzed";
+    if (kept.step === "input" && courseId) kept.courseId = courseId;
+    return kept;
+  } catch {
+    return { ...EMPTY, courseId };
+  }
+}
 
 const STEPS = [
   { n: 1, label: "Paste prompt" },
@@ -28,33 +62,37 @@ function getStepNumber(step: Step): number {
 
 export default function Workspace() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const searchString = useSearch();
   const searchParams = new URLSearchParams(searchString);
   const courseIdParam = searchParams.get("courseId");
-  const courseId = courseIdParam ? parseInt(courseIdParam, 10) : null;
+  const { userId } = useAuth();
+  const storageKey = `kurspal_write_${userId}`;
+  const [work, setWork] = useState(() => startingWork(storageKey, courseIdParam ? parseInt(courseIdParam, 10) || null : null));
+  const update = (change: Partial<Work>) => setWork((now) => ({ ...now, ...change }));
+  const { step, courseId, subject, prompt, analysis, direction, draft: currentDraft, classmatePost, reply } = work;
 
+  useEffect(() => sessionStorage.removeItem(PREFILL), []);
+  useEffect(() => {
+    try {
+      if (work === EMPTY) sessionStorage.removeItem(storageKey);
+      else sessionStorage.setItem(storageKey, JSON.stringify(work));
+    } catch {
+      // Storage is full or blocked; the page still works.
+    }
+  }, [work, storageKey]);
+
+  const { data: courses } = useListCourses();
   const { data: course } = useGetCourse(courseId!, {
     query: { enabled: !!courseId, queryKey: getGetCourseQueryKey(courseId!) }
   });
 
-  const [prompt, setPrompt] = useState("");
-  const [subject, setSubject] = useState("");
-
-  // Pre-fill prompt from sessionStorage (set by assignment detail page)
-  useEffect(() => {
-    const prefill = sessionStorage.getItem("classmate_prefill_prompt");
-    if (prefill) {
-      setPrompt(prefill);
-      sessionStorage.removeItem("classmate_prefill_prompt");
-    }
-  }, []);
-
   const { data: toneProfile } = useGetToneProfile({ query: { retry: false, queryKey: ["tone-profile"] as const } });
 
-  const { stream: analyzeStream, isStreaming: isAnalyzing, content: analyzeContent } = useSSE();
-  const { stream: draftStream, isStreaming: isDrafting, content: draftContent } = useSSE();
-  const { stream: refineStream, isStreaming: isRefining, content: refineContent } = useSSE();
-  const { stream: replyStream, isStreaming: isReplying, content: replyContent } = useSSE();
+  const { stream: analyzeStream, stop: stopAnalyzing, isStreaming: isAnalyzing, content: analyzeContent } = useSSE();
+  const { stream: draftStream, stop: stopDrafting, isStreaming: isDrafting, content: draftContent } = useSSE();
+  const { stream: refineStream, stop: stopRefining, isStreaming: isRefining, content: refineContent } = useSSE();
+  const { stream: replyStream, stop: stopReplying, isStreaming: isReplying, content: replyContent } = useSSE();
   const [paywall, setPaywall] = useState<PaywallFeature | null>(null);
   const limitHit = (e: unknown) => {
     if (!(e instanceof DailyLimitError)) return false;
@@ -62,56 +100,54 @@ export default function Workspace() {
     return true;
   };
 
-  const [step, setStep] = useState<Step>("input");
-  const [selectedDirection, setSelectedDirection] = useState("");
-  const [currentDraft, setCurrentDraft] = useState("");
   const [customInstruction, setCustomInstruction] = useState("");
-  const [classmatePost, setClassmatePost] = useState("");
 
   const createAssignment = useCreateAssignment();
   const saveDraft = useSaveDraft();
 
   const handleReset = () => {
-    setStep("input");
-    setPrompt("");
-    setSubject("");
-    setSelectedDirection("");
-    setCurrentDraft("");
+    stopAnalyzing(); stopDrafting(); stopRefining(); stopReplying();
+    savedEntryId.current = null;
+    setWork(EMPTY);
     setCustomInstruction("");
-    setClassmatePost("");
+  };
+
+  /** Says why an answer failed, unless the student stopped it. Returns false if they did. */
+  const failed = (e: unknown, title: string) => {
+    if ((e as Error)?.name === "AbortError") return false;
+    if (!limitHit(e)) toast({ title, description: reasonOf(e) ?? "Check your connection and try again.", variant: "destructive" });
+    return true;
   };
 
   const handleAnalyze = async () => {
     if (!prompt.trim()) return;
-    setStep("analyzing");
+    update({ step: "analyzing", analysis: "" });
     try {
-      await analyzeStream("/api/ai/analyze", {
+      const analysis = await analyzeStream("/api/ai/analyze", {
         prompt,
         subject: course ? course.name : (subject || undefined),
         courseId: course?.id || undefined
       });
-      setStep("analyzed");
+      update({ step: "analyzed", analysis });
     } catch (e) {
-      if (!limitHit(e)) toast({ title: "Analysis failed", description: reasonOf(e), variant: "destructive" });
-      setStep("input");
+      if (failed(e, "Couldn't read the prompt")) update({ step: "input" });
     }
   };
 
   const handleGenerateDraft = async () => {
-    setStep("drafting");
+    update({ step: "drafting" });
     try {
       const content = await draftStream("/api/ai/draft", {
         prompt,
         subject: course ? course.name : (subject || undefined),
-        ideaDirection: selectedDirection || undefined,
+        ideaDirection: direction || undefined,
         toneSummary: toneProfile?.toneSummary || undefined,
         courseId: course?.id || undefined
       });
-      setCurrentDraft(content);
-      setStep("drafted");
+      savedEntryId.current = null;
+      update({ step: "drafted", draft: content });
     } catch (e) {
-      if (!limitHit(e)) toast({ title: "Drafting failed", description: reasonOf(e), variant: "destructive" });
-      setStep("analyzed");
+      if (failed(e, "Couldn't write the draft")) update({ step: "analyzed" });
     }
   };
 
@@ -125,31 +161,36 @@ export default function Workspace() {
         toneSummary: toneProfile?.toneSummary || undefined,
         courseId: course?.id || undefined
       });
-      setCurrentDraft(content);
+      update({ draft: content });
+      setCustomInstruction("");
     } catch (e) {
-      if (!limitHit(e)) toast({ title: "Refinement failed", description: reasonOf(e), variant: "destructive" });
+      failed(e, "Couldn't change the draft");
     }
   };
 
   const handleGenerateReply = async () => {
     if (!prompt || !classmatePost) return;
     try {
-      await replyStream("/api/ai/classmate-replies", {
+      const reply = await replyStream("/api/ai/classmate-replies", {
         originalPrompt: prompt,
         classmatePost,
         toneSummary: toneProfile?.toneSummary || undefined,
         courseId: course?.id || undefined
       });
+      update({ reply });
     } catch (e) {
-      if (!limitHit(e)) toast({ title: "Reply generation failed", description: reasonOf(e), variant: "destructive" });
+      failed(e, "Couldn't write the replies");
     }
   };
 
   const [isCopied, setIsCopied] = useState(false);
   const [isCopiedReply, setIsCopiedReply] = useState(false);
 
-  const copyToClipboard = (text: string, which: "draft" | "reply" = "draft") => {
-    navigator.clipboard.writeText(text);
+  const copyToClipboard = async (text: string, which: "draft" | "reply" = "draft") => {
+    if (!(await copyText(text))) {
+      toast({ title: "Couldn't copy", description: "Select the text and copy it yourself.", variant: "destructive" });
+      return;
+    }
     if (which === "reply") {
       setIsCopiedReply(true);
       setTimeout(() => setIsCopiedReply(false), 2000);
@@ -163,28 +204,26 @@ export default function Workspace() {
   const [saveTitle, setSaveTitle] = useState("");
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
 
-  const handleSaveToAssignment = () => {
-    if (!saveTitle) return;
-    createAssignment.mutate({
-      data: {
-        title: saveTitle,
-        prompt,
-        subject: course ? course.name : (subject || undefined),
-        courseId: course?.id || undefined
-      }
-    }, {
-      onSuccess: (assignment) => {
-        saveDraft.mutate({ id: assignment.id, data: { content: currentDraft, draftType: "initial" } }, {
-          onSuccess: () => {
-            toast({ title: "Saved!", description: "Find it under All Discussions." });
-            setSaveDialogOpen(false);
-            setSaveTitle("");
-          },
-          onError: () => toast({ title: "Failed to save", description: "Please try again.", variant: "destructive" })
-        });
-      },
-      onError: () => toast({ title: "Failed to save", variant: "destructive" })
-    });
+  // Set when the entry was made but its text wasn't stored, so trying again doesn't make a second entry.
+  const savedEntryId = useRef<number | null>(null);
+
+  const handleSaveToAssignment = async () => {
+    if (!saveTitle || createAssignment.isPending || saveDraft.isPending) return;
+    try {
+      savedEntryId.current ??= (await createAssignment.mutateAsync({
+        data: { title: saveTitle, prompt, subject: course ? course.name : (subject || undefined), courseId: course?.id || undefined },
+      })).id;
+      await saveDraft.mutateAsync({ id: savedEntryId.current, data: { content: currentDraft, draftType: "initial" } });
+      savedEntryId.current = null;
+      toast({ title: "Saved!", description: "Find it under Saved." });
+      setSaveDialogOpen(false);
+      setSaveTitle("");
+      queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
+      if (course) queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(course.id) });
+    } catch (err) {
+      toast({ title: "Couldn't save it", description: failureReason(err), variant: "destructive" });
+    }
   };
 
   const currentStep = getStepNumber(step);
@@ -214,7 +253,7 @@ export default function Workspace() {
               </span>
               <span className="text-xs" style={{ color: "hsl(220 14% 79%)" }}>— context loaded</span>
             </div>
-          ) : (
+          ) : courses?.length === 0 && (
             <p className="text-sm mt-2" style={{ color: "hsl(220 14% 79%)" }}>
               <Link href="/courses" className="font-semibold hover:underline" style={{ color: "#9d80ff" }}>Add a course</Link>{" "}
               so your classmate knows what class this is for.
@@ -281,13 +320,25 @@ export default function Workspace() {
       {/* Step 1 — Prompt input */}
       <div className="rounded-2xl overflow-hidden" style={{ background: "hsl(258 14% 21%)", border: "1px solid hsl(258 12% 30%)" }}>
         <div className="p-5 space-y-4">
-          {!course && (
+          {!!courses?.length && (
+            <div className="space-y-1.5">
+              <Label htmlFor="write-course" className="text-sm font-semibold" style={{ color: "hsl(220 14% 80%)" }}>Course <span className="font-normal" style={{ color: "hsl(220 14% 77%)" }}>(optional)</span></Label>
+              <Select value={courseId ? String(courseId) : "none"} onValueChange={(v) => update({ courseId: v === "none" ? null : Number(v) })} disabled={step !== "input"}>
+                <SelectTrigger id="write-course"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No course</SelectItem>
+                  {courses.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          {!courseId && (
             <div className="space-y-1.5">
               <Label className="text-sm font-semibold" style={{ color: "hsl(220 14% 80%)" }}>Subject <span className="font-normal" style={{ color: "hsl(220 14% 77%)" }}>(optional)</span></Label>
               <Input
                 placeholder="e.g. Cybersecurity 301"
                 value={subject}
-                onChange={(e) => setSubject(e.target.value)}
+                onChange={(e) => update({ subject: e.target.value })}
                 disabled={step !== "input"}
               />
             </div>
@@ -299,7 +350,7 @@ export default function Workspace() {
               className="min-h-[140px] resize-none"
               style={{ background: "hsl(258 16% 18%)", borderColor: "hsl(258 12% 32%)" }}
               value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
+              onChange={(e) => update({ prompt: e.target.value })}
               disabled={step !== "input"}
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && step === "input" && prompt.trim()) {
@@ -335,8 +386,8 @@ export default function Workspace() {
             <span className="text-sm font-semibold" style={{ color: "hsl(220 20% 82%)" }}>Here's what we're working with</span>
           </div>
           <div className="p-5 space-y-5">
-            <div className="text-sm leading-relaxed whitespace-pre-wrap font-sans" style={{ color: "hsl(220 10% 75%)" }}>
-              {analyzeContent || (
+            <div className="text-sm leading-relaxed font-sans" style={{ color: "hsl(220 10% 75%)" }}>
+              {(isAnalyzing ? analyzeContent : analysis) ? <RichText text={isAnalyzing ? analyzeContent : analysis} streaming={isAnalyzing} /> : (
                 <div className="flex items-center gap-2" style={{ color: "hsl(220 14% 78%)" }}>
                   <Loader2 className="w-4 h-4 animate-spin" /> Reading the prompt…
                 </div>
@@ -351,8 +402,8 @@ export default function Workspace() {
                 </Label>
                 <Input
                   placeholder="e.g. Angle 2, or type your own direction…"
-                  value={selectedDirection}
-                  onChange={(e) => setSelectedDirection(e.target.value)}
+                  value={direction}
+                  onChange={(e) => update({ direction: e.target.value })}
                   onKeyDown={(e) => e.key === "Enter" && handleGenerateDraft()}
                   style={{ background: "hsl(258 16% 18%)", borderColor: "hsl(258 12% 32%)" }}
                 />
@@ -381,9 +432,8 @@ export default function Workspace() {
             )}
           </div>
           <div className="p-5 space-y-4">
-            <div className="rounded-xl p-5 min-h-[180px] whitespace-pre-wrap text-sm leading-7 font-sans" style={{ background: "hsl(258 16% 18%)", border: "1px solid hsl(258 12% 28%)", color: "hsl(220 10% 82%)" }}>
-              {isRefining ? refineContent : (isDrafting ? draftContent : currentDraft)}
-              {(isDrafting || isRefining) && <span className="animate-pulse ml-0.5 text-primary-soft">▋</span>}
+            <div className="rounded-xl p-5 min-h-[180px] text-sm leading-7 font-sans" style={{ background: "hsl(258 16% 18%)", border: "1px solid hsl(258 12% 28%)", color: "hsl(220 10% 82%)" }}>
+              <RichText text={isRefining ? refineContent : isDrafting ? draftContent : currentDraft} streaming={isDrafting || isRefining} />
             </div>
 
             {step === "drafted" && !isRefining && (
@@ -409,8 +459,8 @@ export default function Workspace() {
                   </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
-                      <DialogTitle>Save this discussion</DialogTitle>
-                      <DialogDescription>Give it a name to find it later under All Discussions.</DialogDescription>
+                      <DialogTitle>Save this draft</DialogTitle>
+                      <DialogDescription>Give it a name to find it later under Saved.</DialogDescription>
                     </DialogHeader>
                     <div className="px-6 py-5 space-y-2">
                       <Label>Title</Label>
@@ -491,7 +541,7 @@ export default function Workspace() {
               className="min-h-[90px] resize-none text-sm"
               style={{ background: "hsl(258 16% 18%)", borderColor: "hsl(258 12% 32%)" }}
               value={classmatePost}
-              onChange={(e) => setClassmatePost(e.target.value)}
+              onChange={(e) => update({ classmatePost: e.target.value })}
             />
             <button
               onClick={handleGenerateReply}
@@ -505,16 +555,15 @@ export default function Workspace() {
               }
             </button>
 
-            {(replyContent || isReplying) && (
-              <div className="rounded-xl p-5 whitespace-pre-wrap text-sm font-sans leading-7" style={{ background: "hsl(258 16% 18%)", border: "1px solid hsl(258 12% 28%)", color: "hsl(220 10% 78%)" }}>
-                {replyContent}
-                {isReplying && <span className="animate-pulse ml-0.5 text-primary-soft">▋</span>}
+            {(reply || isReplying) && (
+              <div className="rounded-xl p-5 text-sm font-sans leading-7" style={{ background: "hsl(258 16% 18%)", border: "1px solid hsl(258 12% 28%)", color: "hsl(220 10% 78%)" }}>
+                <RichText text={isReplying ? replyContent : reply} streaming={isReplying} />
               </div>
             )}
-            {replyContent && !isReplying && (
+            {reply && !isReplying && (
               <div className="flex justify-end">
                 <button
-                  onClick={() => copyToClipboard(replyContent, "reply")}
+                  onClick={() => copyToClipboard(reply, "reply")}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
                   style={{ color: "hsl(220 14% 75%)" }}
                   onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 20% 75%)"; }}

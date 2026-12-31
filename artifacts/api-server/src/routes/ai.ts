@@ -76,7 +76,10 @@ async function streamCompletion(
     for await (const chunk of stream) {
       if (chunk.usage) usage = chunk.usage;
       const content = chunk.choices[0]?.delta?.content;
-      if (chunk.choices[0]?.finish_reason) complete = true;
+      const finish = chunk.choices[0]?.finish_reason;
+      if (finish) complete = true;
+      // Older app versions ignore this line.
+      if (finish === "length") res.write(`data: ${JSON.stringify({ cutOff: true })}\n\n`);
       if (content) {
         // The note waits for the first words, so it never appears above a failed answer.
         res.write(`data: ${JSON.stringify({ content: note + content })}\n\n`);
@@ -473,7 +476,8 @@ Rules:
     const data = JSON.parse(jsonStr);
     markAiAnswered(req, res, AI_TEXT.model, completion.usage);
     res.json(data);
-  } catch {
+  } catch (err) {
+    req.log.error({ err }, "Quiz generation failed");
     res.status(500).json({ error: "Quiz generation failed" });
   }
 });

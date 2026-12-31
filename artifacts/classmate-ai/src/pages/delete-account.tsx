@@ -3,7 +3,7 @@ export default function DeleteAccountPage() {
   return (
     <div style={{ background: "#1e202b", minHeight: "100dvh", color: "#e2e8f0", fontFamily: "system-ui, sans-serif" }}>
       <div style={{ maxWidth: 680, margin: "0 auto", padding: "60px 24px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 48 }}>
+        <a href={import.meta.env.BASE_URL} aria-label="Kurspal home" style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 48, textDecoration: "none", width: "fit-content" }}>
           <div style={{
             width: 36, height: 36, borderRadius: 10,
             background: "linear-gradient(135deg, #7c5cfc, #5b8dee)",
@@ -11,7 +11,7 @@ export default function DeleteAccountPage() {
             fontSize: 18,
           }}>🎓</div>
           <span style={{ fontWeight: 700, fontSize: 18, color: "#fff" }}>Kurspal</span>
-        </div>
+        </a>
 
         <h1 style={{ fontSize: 32, fontWeight: 800, color: "#fff", marginBottom: 12 }}>
           Account & Data Deletion

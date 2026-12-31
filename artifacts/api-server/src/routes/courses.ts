@@ -176,6 +176,10 @@ router.put("/courses/:id", requireAuth, async (req: Request, res: Response): Pro
   if (parsed.data.term !== undefined) updateData.term = parsed.data.term ?? undefined;
   if (parsed.data.description !== undefined) updateData.description = parsed.data.description ?? undefined;
   if (parsed.data.color !== undefined && parsed.data.color !== null) updateData.color = parsed.data.color;
+  if (Object.keys(updateData).length === 0) {
+    res.status(400).json({ error: "Nothing to change" });
+    return;
+  }
   const [updated] = await db
     .update(coursesTable)
     .set(updateData)

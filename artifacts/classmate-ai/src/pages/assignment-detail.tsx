@@ -1,4 +1,4 @@
-import { useGetAssignment, useDeleteAssignment, getGetAssignmentQueryKey } from "@workspace/api-client-react";
+import { useGetAssignment, useDeleteAssignment, getGetAssignmentQueryKey, getGetCourseQueryKey, getListAssignmentsQueryKey } from "@workspace/api-client-react";
 import { useParams, useLocation, Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,10 @@ import {
 import { format } from "date-fns";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useQueryClient } from "@tanstack/react-query";
+import { LoadError } from "@/components/load-error";
+import { RichText } from "@/components/rich-text";
+import { copyText, failureReason } from "@/lib/utils";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
@@ -22,8 +26,9 @@ export default function AssignmentDetail() {
   const assignmentId = parseInt(id || "0", 10);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
-  const { data: assignment, isLoading } = useGetAssignment(assignmentId, {
+  const { data: assignment, isLoading, error, refetch, isFetching } = useGetAssignment(assignmentId, {
     query: { enabled: !!assignmentId, queryKey: getGetAssignmentQueryKey(assignmentId) }
   });
 
@@ -34,15 +39,20 @@ export default function AssignmentDetail() {
   const handleDelete = () => {
     deleteAssignment.mutate({ id: assignmentId }, {
       onSuccess: () => {
-        toast({ title: "Discussion deleted" });
+        toast({ title: "Deleted" });
+        queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey() });
+        if (assignment?.courseId) queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(assignment.courseId) });
         setLocation(assignment?.courseId ? `/courses/${assignment.courseId}` : "/assignments");
       },
-      onError: () => toast({ title: "Failed to delete", variant: "destructive" })
+      onError: (err) => toast({ title: "Couldn't delete it", description: failureReason(err), variant: "destructive" })
     });
   };
 
-  const copyToClipboard = (text: string, draftId: number) => {
-    navigator.clipboard.writeText(text);
+  const copyToClipboard = async (text: string, draftId: number) => {
+    if (!(await copyText(text))) {
+      toast({ title: "Couldn't copy", description: "Select the text and copy it yourself.", variant: "destructive" });
+      return;
+    }
     setCopiedId(draftId);
     setTimeout(() => setCopiedId(null), 2000);
     toast({ title: "Copied!" });
@@ -70,10 +80,14 @@ export default function AssignmentDetail() {
     );
   }
 
+  if (!assignment && (error as { status?: number } | null)?.status !== 404) {
+    return <LoadError what="this saved work" error={error} onRetry={() => refetch()} retrying={isFetching} />;
+  }
+
   if (!assignment) {
     return (
       <div className="text-center py-20">
-        <h2 className="text-2xl font-bold mb-4">Discussion not found</h2>
+        <h2 className="text-2xl font-bold mb-4">This saved work no longer exists</h2>
         <Link href="/assignments">
           <Button variant="outline"><ArrowLeft className="w-4 h-4 mr-2" /> Back</Button>
         </Link>
@@ -81,8 +95,7 @@ export default function AssignmentDetail() {
     );
   }
 
-  const drafts = assignment.drafts ?? [];
-  const latestDraft = drafts[drafts.length - 1];
+  const drafts = [...(assignment.drafts ?? [])].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   const promptIsLong = assignment.prompt.length > 300;
 
   return (
@@ -102,7 +115,7 @@ export default function AssignmentDetail() {
             href="/assignments"
             className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors gap-1"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> All Discussions
+            <ArrowLeft className="w-3.5 h-3.5" /> Saved work
           </Link>
         )}
       </div>
@@ -131,13 +144,13 @@ export default function AssignmentDetail() {
             </Button>
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10">
+                <Button variant="ghost" size="icon" aria-label="Delete" className="h-9 w-9 text-muted-foreground hover:text-destructive hover:bg-destructive/10">
                   <Trash2 className="w-4 h-4" />
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Delete this discussion?</AlertDialogTitle>
+                  <AlertDialogTitle>Delete this saved work?</AlertDialogTitle>
                   <AlertDialogDescription>
                     This removes the prompt and all saved drafts. Can't be undone.
                   </AlertDialogDescription>
@@ -194,7 +207,7 @@ export default function AssignmentDetail() {
 
         {drafts.length > 0 ? (
           <div className="space-y-4">
-            {[...drafts].reverse().map((draft, i) => (
+            {drafts.map((draft, i) => (
               <Card
                 key={draft.id}
                 className={`border-border/50 ${i === 0 ? "border-primary/30 shadow-sm" : ""}`}
@@ -223,7 +236,8 @@ export default function AssignmentDetail() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-7 w-7"
+                      className="h-9 w-9"
+                      aria-label="Copy"
                       onClick={() => copyToClipboard(draft.content, draft.id)}
                     >
                       {copiedId === draft.id
@@ -234,9 +248,9 @@ export default function AssignmentDetail() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <p className="whitespace-pre-wrap text-sm leading-7 font-sans text-foreground/90">
-                    {draft.content}
-                  </p>
+                  <div className="text-sm leading-7 font-sans text-foreground/90">
+                    <RichText text={draft.content} />
+                  </div>
                 </CardContent>
               </Card>
             ))}

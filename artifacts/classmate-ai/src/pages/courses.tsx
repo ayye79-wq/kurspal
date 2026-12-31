@@ -1,10 +1,13 @@
 import { useState, useRef, useEffect } from "react";
-import { useListCourses, useCreateCourse, useDeleteCourse, getListCoursesQueryKey, useGetToneProfile } from "@workspace/api-client-react";
+import {
+  useListCourses, useCreateCourse, useUpdateCourse, useDeleteCourse, useListAssignments,
+  getListCoursesQueryKey, getGetCourseQueryKey, useGetToneProfile, type Course,
+} from "@workspace/api-client-react";
 import { Link, useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Plus, Trash2, GraduationCap, Calendar,
+  Plus, Trash2, Pencil, GraduationCap, Calendar,
   Sparkles, PenLine, ClipboardList, ChevronRight,
   Upload, Clock, ArrowRight, MessageCircle, BookOpen, Settings, Loader2, Mic,
 } from "lucide-react";
@@ -24,6 +27,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { format } from "date-fns";
 import { failureReason, textColor } from "@/lib/utils";
+import { LoadError } from "@/components/load-error";
 
 type HeroMode = "explain" | "discussion" | "assignment";
 
@@ -63,6 +67,11 @@ const HERO_ACTIONS: {
 
 const COLORS = ["#7c5cfc","#4f8ef7","#2dd4bf","#f472b6","#fb923c","#a3e635","#e879f9","#38bdf8"];
 
+const EMPTY_COURSE = { name: "", instructor: "", term: "", description: "", color: "#7c5cfc" };
+
+// The list also carries how much each course holds.
+type ListedCourse = Course & { materialCount?: number; assignmentCount?: number };
+
 const DEMO_COURSES = [
   { name: "Intro to Psychology", instructor: "Prof. Martinez", term: "Spring 2025", color: "#9b7ab0", materials: 3, discussions: 2 },
   { name: "Cybersecurity 101", instructor: "Dr. Patel", term: "Spring 2025", color: "#4f8ef7", materials: 5, discussions: 4 },
@@ -70,9 +79,11 @@ const DEMO_COURSES = [
 ];
 
 export default function CoursesPage() {
-  const { data: courses, isLoading } = useListCourses();
+  const { data: courses, isLoading, error, refetch, isFetching } = useListCourses();
+  const { data: savedWork } = useListAssignments();
   const { data: toneProfile } = useGetToneProfile({ query: { retry: false, queryKey: ["tone-profile"] as const } });
   const createCourse = useCreateCourse();
+  const updateCourse = useUpdateCourse();
   const deleteCourse = useDeleteCourse();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -80,7 +91,8 @@ export default function CoursesPage() {
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [showColors, setShowColors] = useState(false);
-  const [newCourse, setNewCourse] = useState({ name: "", instructor: "", term: "", description: "", color: "#7c5cfc" });
+  const [newCourse, setNewCourse] = useState(EMPTY_COURSE);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   // "Add course" in the sidebar links here with ?new=1, also when this page is already open.
   const wantsNewCourse = new URLSearchParams(useSearch()).has("new");
@@ -122,42 +134,59 @@ export default function CoursesPage() {
     setLocation(`/courses/${courseId}`);
   };
 
-  const featuredCourseId = (() => {
-    if (!courses || courses.length < 2) return null;
-    let bestId: number | null = null;
-    let bestDate = 0;
-    for (const c of courses) {
-      const assignments = (c as any).assignments ?? [];
-      const materials = (c as any).materials ?? [];
-      const allDates = [
-        ...assignments.map((a: any) => new Date(a.createdAt).getTime()),
-        ...materials.map((m: any) => new Date(m.createdAt).getTime()),
-      ];
-      const maxDate = allDates.length ? Math.max(...allDates) : 0;
-      if (maxDate > bestDate) { bestDate = maxDate; bestId = c.id; }
-    }
-    return bestDate > 0 ? bestId : null;
-  })();
+  const newestFirst = [...(savedWork ?? [])].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const lastWorkIn = (courseId: number) => newestFirst.find((a) => a.courseId === courseId);
+  const recentHelp = newestFirst
+    .flatMap((a) => {
+      const course = courses?.find((c) => c.id === a.courseId);
+      return course ? [{ id: a.id, title: a.title, courseName: course.name, courseId: course.id, createdAt: a.createdAt }] : [];
+    })
+    .slice(0, 3);
+  const featuredCourseId = courses && courses.length > 1 ? recentHelp[0]?.courseId : undefined;
 
-  const recentHelp = (() => {
-    if (!courses) return [];
-    const items: { title: string; courseName: string; courseId: number; createdAt: string }[] = [];
-    for (const c of courses) {
-      for (const a of (c as any).assignments ?? []) {
-        items.push({ title: a.title, courseName: c.name, courseId: c.id, createdAt: a.createdAt });
-      }
-    }
-    return items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
-  })();
+  const closeCourseForm = () => {
+    setIsCreateOpen(false);
+    setShowColors(false);
+    if (editingId === null) return; // Keep what was typed for a new course.
+    setEditingId(null);
+    setNewCourse(EMPTY_COURSE);
+  };
+
+  const openEdit = (course: Course) => {
+    setEditingId(course.id);
+    setNewCourse({
+      name: course.name,
+      instructor: course.instructor ?? "",
+      term: course.term ?? "",
+      description: course.description ?? "",
+      color: course.color,
+    });
+    setIsCreateOpen(true);
+  };
+
+  const handleUpdate = (id: number) => {
+    updateCourse.mutate({ id, data: newCourse }, {
+      onSuccess: () => {
+        toast({ title: "Course updated" });
+        closeCourseForm();
+        queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetCourseQueryKey(id) });
+      },
+      onError: (err) => toast({ title: "Couldn't save the course", description: failureReason(err), variant: "destructive" }),
+    });
+  };
+
+  const isSaving = createCourse.isPending || updateCourse.isPending;
 
   const handleCreate = () => {
-    if (!newCourse.name) return;
+    if (!newCourse.name || isSaving) return;
+    if (editingId !== null) return handleUpdate(editingId);
     createCourse.mutate({ data: newCourse }, {
       onSuccess: (created) => {
         toast({ title: "Course added" });
         setIsCreateOpen(false);
         setShowColors(false);
-        setNewCourse({ name: "", instructor: "", term: "", description: "", color: "#7c5cfc" });
+        setNewCourse(EMPTY_COURSE);
         queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
         setLocation(`/courses/${created.id}`);
       },
@@ -186,8 +215,10 @@ export default function CoursesPage() {
     );
   }
 
+  if (!courses) return <LoadError what="your courses" error={error} onRetry={() => refetch()} retrying={isFetching} />;
+
   const addCourseDialog = (
-    <Dialog open={isCreateOpen} onOpenChange={(open) => { setIsCreateOpen(open); setShowColors(false); }}>
+    <Dialog open={isCreateOpen} onOpenChange={(open) => (open ? setIsCreateOpen(true) : closeCourseForm())}>
       <DialogContent>
         <DialogHeader>
           <div className="flex items-center gap-3">
@@ -195,8 +226,8 @@ export default function CoursesPage() {
               <BookOpen className="w-4 h-4" style={{ color: "#9d80ff" }} />
             </div>
             <div>
-              <DialogTitle>Add a Course</DialogTitle>
-              <DialogDescription>Give your classmate context — the name is enough to start.</DialogDescription>
+              <DialogTitle>{editingId === null ? "Add a Course" : "Edit course"}</DialogTitle>
+              <DialogDescription>{editingId === null ? "Give your classmate context — the name is enough to start." : "Your files and saved work stay as they are."}</DialogDescription>
             </div>
           </div>
         </DialogHeader>
@@ -254,7 +285,7 @@ export default function CoursesPage() {
         </div>
         <DialogFooter>
           <button
-            onClick={() => { setIsCreateOpen(false); setShowColors(false); }}
+            onClick={closeCourseForm}
             className="px-4 py-3 sm:py-2 rounded-xl text-sm font-medium transition-colors"
             style={{ background: "hsl(258 14% 28%)", border: "1px solid hsl(258 12% 34%)", color: "hsl(220 14% 80%)" }}
             onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = "hsl(220 20% 88%)"; }}
@@ -264,11 +295,13 @@ export default function CoursesPage() {
           </button>
           <button
             onClick={handleCreate}
-            disabled={!newCourse.name || createCourse.isPending}
+            disabled={!newCourse.name || isSaving}
             className="flex items-center justify-center gap-2 px-5 py-3 sm:py-2 rounded-xl text-sm font-bold text-white transition-all hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0"
             style={{ background: "linear-gradient(135deg, #7c5cfc 0%, #5037c8 100%)", boxShadow: "0 4px 16px hsl(256 90% 67% / 0.35)" }}
           >
-            {createCourse.isPending ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Adding…</> : <><BookOpen className="w-3.5 h-3.5" /> Add Course</>}
+            {isSaving
+              ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> {editingId === null ? "Adding…" : "Saving…"}</>
+              : <><BookOpen className="w-3.5 h-3.5" /> {editingId === null ? "Add Course" : "Save"}</>}
           </button>
         </DialogFooter>
       </DialogContent>
@@ -378,7 +411,7 @@ export default function CoursesPage() {
           </div>
 
           {recentHelp.length > 0 && (
-            <div className="mt-7 pt-5" style={{ borderTop: "1px solid hsl(258 12% 30%)" }}>
+            <div className="hidden md:block mt-7 pt-5" style={{ borderTop: "1px solid hsl(258 12% 30%)" }}>
               <p className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: "hsl(220 12% 78%)" }}>Recent</p>
               <div className="flex flex-col gap-1">
                 {recentHelp.map((item, i) => (
@@ -459,20 +492,16 @@ export default function CoursesPage() {
         </div>
         {addCourseDialog}
 
-        {courses && courses.length > 0 ? (
+        {courses.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {courses.map((course) => {
+            {courses.map((course: ListedCourse) => {
               const accent = course.color || "#7c5cfc";
-              const materials = (course as any).materials ?? [];
-              const assignments = (course as any).assignments ?? [];
-              const matCount = materials.length;
-              const discCount = assignments.length;
+              const matCount = course.materialCount ?? 0;
+              const discCount = course.assignmentCount ?? 0;
               const isFeatured = course.id === featuredCourseId;
 
               // Last activity
-              const lastAssignment = assignments.length
-                ? [...assignments].sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
-                : null;
+              const lastAssignment = lastWorkIn(course.id);
               const lastActivityMs = lastAssignment ? new Date(lastAssignment.createdAt).getTime() : 0;
               const nowMs = Date.now();
               const diffH = lastActivityMs ? Math.floor((nowMs - lastActivityMs) / (1000 * 60 * 60)) : null;
@@ -529,22 +558,14 @@ export default function CoursesPage() {
                           {course.term && <span className="flex items-center gap-1"><Calendar className="w-3 h-3" />{course.term}</span>}
                         </div>
                       )}
-                      {materials.length > 0 && (
-                        <div className="flex items-center gap-1 flex-wrap mt-1.5">
-                          {materials.slice(0, 3).map((m: any) => (
-                            <span key={m.id} className="text-[10px] font-medium px-1.5 py-0.5 rounded-md" style={{ background: `${accent}14`, color: textColor(accent), border: `1px solid ${accent}20` }}>
-                              {m.title.length > 22 ? m.title.slice(0, 22) + "…" : m.title}
-                            </span>
-                          ))}
-                          {materials.length > 3 && (
-                            <span className="text-[10px] font-medium" style={{ color: "hsl(220 14% 76%)" }}>+{materials.length - 3} more</span>
-                          )}
-                        </div>
-                      )}
                     </div>
+                    <div className="flex shrink-0 -mr-2 -mt-1">
+                    <Button variant="ghost" size="icon" aria-label={`Edit ${course.name}`} className="h-9 w-9 text-muted-foreground hover:text-foreground rounded-full" onClick={() => openEdit(course)}>
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 transition-opacity rounded-full shrink-0 mt-0.5" onClick={e => e.stopPropagation()}>
+                        <Button variant="ghost" size="icon" aria-label={`Delete ${course.name}`} className="h-9 w-9 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-full shrink-0 mt-0.5" onClick={e => e.stopPropagation()}>
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
                       </AlertDialogTrigger>
@@ -559,6 +580,7 @@ export default function CoursesPage() {
                         </AlertDialogFooter>
                       </AlertDialogContent>
                     </AlertDialog>
+                    </div>
                   </div>
 
                   {/* Memory strip: last session or no-activity nudge */}
@@ -576,7 +598,7 @@ export default function CoursesPage() {
                         </span>
                       </div>
                     </div>
-                  ) : (
+                  ) : discCount === 0 && (
                     <div className="mx-4 mb-3 px-3 py-2 rounded-lg flex items-center gap-2" style={{ background: "hsl(256 90% 67% / 0.06)", border: "1px solid hsl(256 90% 67% / 0.18)" }}>
                       <Sparkles className="w-3 h-3 shrink-0" style={{ color: "#9d80ff" }} />
                       <p className="text-[11px]" style={{ color: "hsl(220 19% 79%)" }}>Your AI classmate is ready — drop your first question</p>

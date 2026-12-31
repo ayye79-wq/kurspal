@@ -5,9 +5,10 @@ import { formatDistanceToNow } from "date-fns";
 import { FileText, Clock, FilePlus, ChevronRight, BookOpen } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/load-error";
 
 export default function AssignmentsPage() {
-  const { data: assignments, isLoading: isLoadingAssignments } = useListAssignments();
+  const { data: assignments, isLoading: isLoadingAssignments, error, refetch, isFetching } = useListAssignments();
   const { data: stats, isLoading: isLoadingStats } = useGetAssignmentStats();
 
   if (isLoadingAssignments || isLoadingStats) {
@@ -29,6 +30,8 @@ export default function AssignmentsPage() {
     );
   }
 
+  if (!assignments) return <LoadError what="your saved work" error={error} onRetry={() => refetch()} retrying={isFetching} />;
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex items-center justify-between">
@@ -38,37 +41,37 @@ export default function AssignmentsPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-3 gap-2 md:gap-4">
         <Card className="bg-primary/5 border-primary/20">
-          <CardContent className="pt-6 flex items-center gap-4">
-            <div className="p-3 bg-primary/10 rounded-full">
+          <CardContent className="p-3 md:p-6 flex items-center gap-4">
+            <div className="hidden md:block p-3 bg-primary/10 rounded-full">
               <BookOpen className="w-6 h-6 text-primary-soft" />
             </div>
             <div>
-              <p className="text-sm font-medium text-muted-foreground">Total Courses</p>
-              <p className="text-3xl font-bold">{stats?.totalCourses || 0}</p>
+              <p className="text-xs md:text-sm font-medium text-muted-foreground">Courses</p>
+              <p className="text-2xl md:text-3xl font-bold">{stats?.totalCourses ?? "–"}</p>
             </div>
           </CardContent>
         </Card>
         <Card className="bg-accent border-accent/20">
-          <CardContent className="pt-6 flex items-center gap-4">
-            <div className="p-3 bg-background rounded-full">
+          <CardContent className="p-3 md:p-6 flex items-center gap-4">
+            <div className="hidden md:block p-3 bg-background rounded-full">
               <FileText className="w-6 h-6 text-accent-foreground" />
             </div>
             <div>
-              <p className="text-sm font-medium text-muted-foreground">Total Assignments</p>
-              <p className="text-3xl font-bold">{stats?.totalAssignments || 0}</p>
+              <p className="text-xs md:text-sm font-medium text-muted-foreground">Saved items</p>
+              <p className="text-2xl md:text-3xl font-bold">{stats?.totalAssignments ?? "–"}</p>
             </div>
           </CardContent>
         </Card>
         <Card className="bg-secondary/5 border-secondary/20">
-          <CardContent className="pt-6 flex items-center gap-4">
-            <div className="p-3 bg-secondary/40 rounded-full">
+          <CardContent className="p-3 md:p-6 flex items-center gap-4">
+            <div className="hidden md:block p-3 bg-secondary/40 rounded-full">
               <Clock className="w-6 h-6 text-foreground" />
             </div>
             <div>
-              <p className="text-sm font-medium text-muted-foreground">Total Drafts</p>
-              <p className="text-3xl font-bold">{stats?.totalDrafts || 0}</p>
+              <p className="text-xs md:text-sm font-medium text-muted-foreground">Drafts</p>
+              <p className="text-2xl md:text-3xl font-bold">{stats?.totalDrafts ?? "–"}</p>
             </div>
           </CardContent>
         </Card>
@@ -106,7 +109,7 @@ export default function AssignmentsPage() {
           <Card className="border-dashed border-2 bg-transparent shadow-none">
             <CardContent className="py-12 text-center text-muted-foreground flex flex-col items-center">
               <FileText className="w-12 h-12 mb-4 text-muted/30" />
-              <p>No assignments yet.</p>
+              <p>Nothing saved yet.</p>
               <Link href="/courses">
                 <Button variant="link" className="mt-2">Go to Courses</Button>
               </Link>

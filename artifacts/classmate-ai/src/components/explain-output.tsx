@@ -216,7 +216,7 @@ export function ExplainOutput({ content, onAction, onStudyGuide, onQuiz, isActin
       </div>
 
       {/* ── Action buttons ── */}
-      <div className="px-7 pb-6 pt-1 border-t border-border/20 flex flex-wrap gap-2">
+      {(onAction || onStudyGuide || onQuiz) && <div className="px-7 pb-6 pt-1 border-t border-border/20 flex flex-wrap gap-2">
         {EXPLAIN_ACTIONS.map((action) => (
           <button
             key={action.label}
@@ -236,7 +236,7 @@ export function ExplainOutput({ content, onAction, onStudyGuide, onQuiz, isActin
           <Brain className="w-3.5 h-3.5" />
           Quiz me
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

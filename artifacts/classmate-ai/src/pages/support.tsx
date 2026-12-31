@@ -42,12 +42,12 @@ export default function SupportPage() {
       {/* Header */}
       <header className="border-b border-border/50 bg-background/95 backdrop-blur sticky top-0 z-10">
         <div className="max-w-2xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+          <a href={import.meta.env.BASE_URL} className="flex items-center gap-2.5" aria-label="Kurspal home">
             <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-violet-500 to-violet-700 flex items-center justify-center">
               <Sparkles className="w-3.5 h-3.5 text-white" />
             </div>
             <span className="font-bold text-base tracking-tight">Kurspal</span>
-          </div>
+          </a>
           <a
             href="mailto:admin@kurspal.com"
             className="flex items-center gap-1.5 text-sm text-violet-400 hover:text-violet-300 font-medium transition-colors"
