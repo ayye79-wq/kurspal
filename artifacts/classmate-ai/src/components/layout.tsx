@@ -6,6 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useProgress } from "@/hooks/use-progress";
 import { useUser, useClerk } from "@clerk/react";
 import { PaywallModal } from "@/components/paywall-modal";
+import { AccountCard } from "@/components/account-card";
+import { useLatestVersion } from "@/hooks/use-latest-version";
 
 type Usage = { isPremium: boolean; used: number; limit: number | null; webBilling?: boolean };
 
@@ -250,6 +252,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const { data: courses, isLoading } = useListCourses();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  useLatestVersion();
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -321,7 +324,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* ── Mobile drawer panel ── */}
       <div
-        className={`md:hidden fixed top-0 left-0 h-full w-72 z-50 border-r border-border flex flex-col transform transition-transform duration-300 ease-in-out ${
+        className={`md:hidden fixed top-0 left-0 h-[100dvh] w-72 z-50 border-r border-border flex flex-col transform transition-transform duration-300 ease-in-out ${
           drawerOpen ? "translate-x-0" : "-translate-x-full"
         }`}
         style={{ background: "hsl(258 18% 15%)" }}
@@ -345,6 +348,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           location={location}
           onNavigate={() => setDrawerOpen(false)}
         />
+        <div className="px-3 pt-3 pb-5 shrink-0"><AccountCard /></div>
       </div>
 
       {/* ── Main content ── */}

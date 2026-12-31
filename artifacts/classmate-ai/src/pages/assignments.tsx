@@ -63,8 +63,8 @@ export default function AssignmentsPage() {
         </Card>
         <Card className="bg-secondary/5 border-secondary/20">
           <CardContent className="pt-6 flex items-center gap-4">
-            <div className="p-3 bg-secondary/10 rounded-full">
-              <Clock className="w-6 h-6 text-secondary" />
+            <div className="p-3 bg-secondary/40 rounded-full">
+              <Clock className="w-6 h-6 text-foreground" />
             </div>
             <div>
               <p className="text-sm font-medium text-muted-foreground">Total Drafts</p>

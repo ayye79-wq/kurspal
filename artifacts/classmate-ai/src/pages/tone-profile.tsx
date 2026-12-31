@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { AccountCard } from "@/components/account-card";
 import { useState, useEffect } from "react";
 import { Loader2, Sparkles, CheckCircle2, Info } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -53,6 +54,8 @@ export default function ToneProfilePage() {
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-3xl">
+      {/* On phones this is the Profile tab; on computers the account is in the sidebar. */}
+      <div className="md:hidden"><AccountCard /></div>
       <div>
         <h1 className="text-3xl font-bold mb-2">Your Voice</h1>
         <p className="text-muted-foreground text-sm leading-relaxed">

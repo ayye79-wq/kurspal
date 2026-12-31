@@ -533,7 +533,7 @@ function CourseDetail({ id }: { id: string | undefined }) {
             </div>
           )}
         </div>
-        <div className="px-6 pb-4 pt-0 flex items-center gap-3" style={{ borderTop: "1px solid hsl(258 12% 24%)" }}>
+        <div className="px-6 py-3 flex items-center gap-3" style={{ borderTop: "1px solid hsl(258 12% 24%)" }}>
           <span className="text-xs text-muted-foreground">
             {(course.materials ?? []).length > 0
               ? `${(course.materials ?? []).length} material${(course.materials ?? []).length === 1 ? "" : "s"} loaded`
@@ -541,7 +541,7 @@ function CourseDetail({ id }: { id: string | undefined }) {
           </span>
           <button
             onClick={() => setMatOpen(true)}
-            className="ml-auto text-xs font-semibold px-3 py-1 rounded-full transition-all hover:brightness-110"
+            className="ml-auto shrink-0 whitespace-nowrap text-xs font-semibold px-3 py-2 md:py-1 rounded-full transition-all hover:brightness-110"
             style={{ background: `${course.color || "#7c5cfc"}20`, color: textColor(course.color || "#7c5cfc"), border: `1px solid ${course.color || "#7c5cfc"}35` }}
           >
             + Add material
@@ -550,7 +550,7 @@ function CourseDetail({ id }: { id: string | undefined }) {
       </div>
 
       {/* ── 3 Action cards ── */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2 md:gap-3">
         {MODES.map(m => {
           const isActive = activeMode === m.id;
           return (
@@ -560,7 +560,7 @@ function CourseDetail({ id }: { id: string | undefined }) {
                 setActiveMode(activeMode === m.id ? "chat" : m.id);
                 textareaRef.current?.focus();
               }}
-              className={`flex flex-col items-start gap-2.5 px-4 py-4 rounded-xl border-2 transition-all text-left ${
+              className={`flex flex-col items-start gap-2.5 px-2.5 py-3 md:px-4 md:py-4 rounded-xl border-2 transition-all text-left ${
                 isActive ? "shadow-md" : "border-border/40 bg-card hover:shadow-sm"
               }`}
               style={isActive
@@ -793,7 +793,7 @@ function CourseDetail({ id }: { id: string | undefined }) {
             </div>
           )}
           {messages.length === 0 && !isOpening && !saved.isLoading && (
-            <div className="px-4 py-6 space-y-3 animate-in fade-in duration-300">
+            <div className="hidden md:block px-4 py-6 space-y-3 animate-in fade-in duration-300">
               <p className="text-xs font-semibold text-muted-foreground px-1 uppercase tracking-widest">Preview</p>
 
               {/* ── Explain preview ── */}
@@ -1148,8 +1148,7 @@ function CourseDetail({ id }: { id: string | undefined }) {
                       className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-border/60 text-muted-foreground hover:text-primary-soft hover:border-primary/40 hover:bg-primary/8 transition-all disabled:opacity-40"
                     >
                       <Camera className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Scan</span>
-                      <span className="sm:hidden">📷</span>
+                      Scan
                     </button>
                     {/* Upload image file */}
                     <button
@@ -1159,8 +1158,7 @@ function CourseDetail({ id }: { id: string | undefined }) {
                       className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg border border-border/60 text-muted-foreground hover:text-primary-soft hover:border-primary/40 hover:bg-primary/8 transition-all disabled:opacity-40"
                     >
                       <ImageIcon className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Upload</span>
-                      <span className="sm:hidden">🖼</span>
+                      Upload
                     </button>
 
                     {activeMode !== "chat" ? (

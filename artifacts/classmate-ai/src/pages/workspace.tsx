@@ -295,7 +295,7 @@ export default function Workspace() {
           <div className="space-y-1.5">
             <Label className="text-sm font-semibold" style={{ color: "hsl(220 14% 80%)" }}>Discussion prompt</Label>
             <Textarea
-              placeholder="Paste the prompt or question here… (Cmd+Enter to submit)"
+              placeholder="Paste the prompt or question here…"
               className="min-h-[140px] resize-none"
               style={{ background: "hsl(258 16% 18%)", borderColor: "hsl(258 12% 32%)" }}
               value={prompt}
